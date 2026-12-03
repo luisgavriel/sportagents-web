@@ -113,11 +113,14 @@ function renderRecovery(){
 // ---- Sesión del día
 const SPORT_LABEL={bike_indoor:"rodillo",bike_outdoor:"bici fuera",run:"carrera",strength:"fuerza"};
 function flatSteps(steps){const out=[];(steps||[]).forEach(s=>{if(s.type==="repeat")for(let i=0;i<(s.count||1);i++)out.push(...flatSteps(s.steps));else out.push(s)});return out}
+const paceS=p=>{const [m,s]=String(p).split(":").map(Number);return m*60+(s||0)};
+const paceTxt=t=>t.slow&&t.slow!==t.fast?`${t.fast}–${t.slow} min/km`:`${t.fast} min/km`;
 function intensity(s){
   const t=s.target||{};
   if(t.kind==="power_pct_ftp"&&t.low!=null)return (t.low+t.high)/200;
   if(t.kind==="power_pct_ftp"&&t.watts_pedals)return (t.watts_pedals[0]+t.watts_pedals[1])/2/FTP;
   if(t.kind==="heart_rate")return ((t.low+t.high)/2)/170;
+  if(t.kind==="pace_min_km"&&t.fast)return Math.min(1.1,270/((paceS(t.fast)+paceS(t.slow||t.fast))/2)); // 4:30 min/km ≈ 100 %
   return s.type==="interval"?0.7:s.type==="recovery"?0.5:0.4;
 }
 // Bloques con su contexto (repetición n de N) para el tooltip
@@ -137,6 +140,7 @@ function blockInfo(s,i,n,t0){
     if(w)rows.push(["Vatios",`<b>${w[0]}–${w[1]} W</b>`]);
     if(pct){const z=zoneOf((pct[0]+pct[1])/2);rows.push(["Zona",`${z[1]} ${z[2]} · ${pct[0]}–${pct[1]} % FTP`]);rows.push(["Cadencia",`${z[3][0]}–${z[3][1]} rpm (orientativa)`])}
   }else if(t.kind==="heart_rate"){pulse=`${t.low}–${t.high} ppm`}
+  else if(t.kind==="pace_min_km"&&t.fast){rows.push(["Ritmo",`<b>${esc(paceTxt(t))}</b>`])}
   const note=cleanNote(s.note), m=note.match(/pulso\s*([<>]?\s*\d+(?:\s*[–-]\s*\d+)?)/i);
   if(!pulse&&m)pulse=m[1].replace(/\s+/g,"")+" ppm";
   if(pulse)rows.push(["Pulso",pulse]);
@@ -196,7 +200,7 @@ function renderHoy(){
   renderWeight();
 }
 // ---- Peso frente a la línea objetivo (71,4 kg el 1 dic → 67 kg el 28 feb)
-const W0=["2026-12-01",71.4],W1=["2027-02-28",67];
+const W0=["2026-11-24",71.4],W1=["2027-02-28",67];
 const PER_DAY=(W0[1]-W1[1])/((ts(W1[0])-ts(W0[0]))/864e5);
 function targetAt(d){const t=ts(d);if(t<=ts(W0[0]))return W0[1];if(t>=ts(W1[0]))return W1[1];return W0[1]-(t-ts(W0[0]))/864e5*PER_DAY}
 function avg7(){const t=ts(W.at(-1)[0]);const w=W.filter(x=>ts(x[0])>t-7*864e5).map(x=>x[1]);return w.reduce((a,b)=>a+b,0)/w.length}
@@ -751,7 +755,9 @@ function stepText(st){
   let tgt="";
   if(t.kind==="power_pct_ftp"&&t.watts_pedals)tgt=`a ${t.watts_pedals[0]}–${t.watts_pedals[1]} W`;
   else if(t.kind==="heart_rate")tgt=`a ${t.low}–${t.high} ppm`;
-  return [STEP_LABEL[st.type]||"",`${st.duration_min}′`,tgt,cleanNote(st.note)?`(${cleanNote(st.note)})`:""].filter(Boolean).join(" ").replace(/^./,c=>c.toUpperCase());
+  else if(t.kind==="pace_min_km"&&t.fast)tgt=`a ${paceTxt(t)}`;
+  const dur=st.duration_min?`${st.duration_min}′`:st.distance_km?`${nf(st.distance_km,1)} km`:"";
+  return [STEP_LABEL[st.type]||"",dur,tgt,cleanNote(st.note)?`(${cleanNote(st.note)})`:""].filter(Boolean).join(" ").replace(/^./,c=>c.toUpperCase());
 }
 function mapSession(row){
   const d=row.data||{};
@@ -861,7 +867,7 @@ $("loginForm").addEventListener("submit",async e=>{
   const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
   $("loginMsg").textContent=error?"No se pudo enviar: "+error.message:"Revisa tu correo y abre el enlace en este dispositivo.";
 });
-$("logout").onclick=async()=>{await sb.auth.signOut();location.reload()};
+$("logout").onclick=async()=>{await sb.auth.signOut();if(window.caches)await caches.delete("data-v1").catch(()=>{});location.reload()};
 sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_IN"&&$("app").hidden)boot()});
 boot();
 // Al activarse una versión nueva de la app, recargar una vez para usarla
