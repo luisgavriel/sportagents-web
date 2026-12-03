@@ -251,22 +251,23 @@ function dayInfo(iso){
     let st,mins=0;
     if(s.sport==="strength"&&SD[iso]){st="ok";mins=SD[iso]}
     else{const a=acts.find(a=>a.s===s.sport&&!a.used);if(a){a.used=true;st="ok";mins=a.duration_min||0}}
-    if(st!=="ok")st=iso>t?"todo":iso===t?"today":(ACT_OK||s.sport==="strength")?"miss":"unk";
+    if(st==="ok"&&s.min>0&&mins<0.75*s.min)st="part";
+    if(st!=="ok"&&st!=="part")st=iso>t?"todo":iso===t?"today":(ACT_OK||s.sport==="strength")?"miss":"unk";
     return {s,st,mins};
   });
   const extra=acts.filter(a=>!a.used);
   if(SD[iso]&&!ss.some(s=>s.sport==="strength"))extra.push({s:"strength",duration_min:SD[iso]});
   return {items,extra};
 }
-const ST_LAB={ok:"Hecha",todo:"Pendiente",today:"Hoy",miss:"Saltada",unk:"Sin comprobar"};
-const ST_CLS={ok:"ok",todo:"plain",today:"neutral",miss:"bad",unk:"warn"};
+const ST_LAB={ok:"Hecha",part:"Parcial",todo:"Pendiente",today:"Hoy",miss:"Saltada",unk:"Sin comprobar"};
+const ST_CLS={ok:"ok",part:"warn",todo:"plain",today:"neutral",miss:"bad",unk:"warn"};
 function dayClass(iso,inf){
   const sts=inf.items.map(i=>i.st);
   if(!sts.length)return inf.extra.length?"ok":iso===todayISO()?"today":"";
-  return sts.includes("miss")?"miss":sts.every(s=>s==="ok")?"ok":iso===todayISO()?"today":"";
+  return sts.includes("miss")?"miss":sts.every(s=>s==="ok")?"ok":sts.every(s=>s==="ok"||s==="part")?"part":iso===todayISO()?"today":"";
 }
 function dayLines(iso,inf){
-  const items=inf.items.map(({s,st})=>`<div class="wline"><span>${esc(s.name)} <span class="sub">· ${s.min}′</span></span><span class="chip ${ST_CLS[st]}">${ST_LAB[st]}</span></div>`).join("");
+  const items=inf.items.map(({s,st,mins})=>`<div class="wline"><span>${esc(s.name)} <span class="sub">· ${st==="part"?`${Math.round(mins)}′ de `:""}${s.min}′</span></span><span class="chip ${ST_CLS[st]}">${ST_LAB[st]}${st==="part"?` ${Math.round(100*mins/s.min)} %`:""}</span></div>`).join("");
   const extra=inf.extra.map(a=>`<div class="wline"><span class="sub">${inf.items.length?"Extra: ":""}${esc(SPORT[a.s]||a.name||a.sport)} · ${a.duration_min??"?"}′</span><span class="chip ok">Hecha</span></div>`).join("");
   return items+extra;
 }
@@ -277,18 +278,18 @@ function renderWeek(){
   const t=todayISO(), el=$("weekCard"), navBtn=(id,lab,dir)=>`<button class="icon-btn sm" id="${id}" aria-label="${lab}">${svgI(IC.chev).replace("<svg",`<svg style="transform:rotate(${dir}deg)"`)}</button>`;
   let body="",title="",sub="";
   if(cal.mode==="week"){
-    const d0=cal.start; let plan=0,done=0,nDone=0,nPlan=0,rows="",strip="";
+    const d0=cal.start; let plan=0,done=0,nDone=0,nPart=0,nPlan=0,rows="",strip="";
     for(let i=0;i<7;i++){
       const iso=addD(d0,i), inf=dayInfo(iso);
-      inf.items.forEach(({s,st,mins})=>{plan+=s.min;nPlan++;if(st==="ok"){done+=mins;nDone++}});
+      inf.items.forEach(({s,st,mins})=>{plan+=s.min;nPlan++;if(st==="ok"||st==="part"){done+=mins;nDone++;if(st==="part")nPart++}});
       const dc=dayClass(iso,inf);
-      const mark=dc==="ok"?svgI(IC.check).replace("<svg",'<svg role="img" aria-label="hecha"'):dc==="miss"?svgI(IC.close).replace("<svg",'<svg role="img" aria-label="saltada"'):`<span>${iso===t?"hoy":inf.items.length?"·":"—"}</span>`;
+      const mark=dc==="ok"||dc==="part"?svgI(IC.check).replace("<svg",'<svg role="img" aria-label="hecha"'):dc==="miss"?svgI(IC.close).replace("<svg",'<svg role="img" aria-label="saltada"'):`<span>${iso===t?"hoy":inf.items.length?"·":"—"}</span>`;
       strip+=`<button class="wd ${dc||(iso===t?"today":"")}${cal.sel===iso?" sel":""}" data-d="${iso}" aria-label="${fmtD(iso)}"><span>${"LMXJVSD"[i]} ${new Date(iso+"T12:00:00").getDate()}</span>${mark}</button>`;
       const ln=dayLines(iso,inf); if(ln)rows+=`<div style="padding-top:6px"><div class="eyebrow" style="padding:6px 0 2px">${fmtD(iso)}</div>${ln}</div>`;
     }
     const h=m=>`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,"0")}`;
     title=rangeTxt(d0,addD(d0,6));
-    sub=nPlan?`${nDone} de ${nPlan} hechas · ${h(done)} de ${h(plan)}`:"";
+    sub=nPlan?`${nDone} de ${nPlan} hechas${nPart?` (${nPart} parcial${nPart>1?"es":""})`:""} · ${h(done)} de ${h(plan)}`:"";
     body=`<div class="week">${strip}</div>`+(cal.sel?"":rows?`<details><summary>Ver las sesiones</summary>${rows}</details>`:'<div class="sub">Sin sesiones planificadas esta semana.</div>');
   } else {
     const [y,m]=cal.month.split("-").map(Number), first=`${cal.month}-01`, g0=mondayOf(first);
@@ -296,14 +297,14 @@ function renderWeek(){
     let cells="",nDone=0,nPlan=0;
     for(let iso=g0;iso<=g1;iso=addD(iso,1)){
       const inf=dayInfo(iso), out=iso.slice(0,7)!==cal.month;
-      if(!out)inf.items.forEach(i=>{nPlan++;if(i.st==="ok")nDone++});
+      if(!out)inf.items.forEach(i=>{nPlan++;if(i.st==="ok"||i.st==="part")nDone++});
       const dots=inf.items.map(i=>`<i class="dot ${i.st}"></i>`).join("")+inf.extra.map(()=>'<i class="dot ok"></i>').join("");
       cells+=`<button class="md${out?" out":""}${iso===t?" today":""}${cal.sel===iso?" sel":""}" data-d="${iso}" aria-label="${fmtD(iso)}"><span>${+iso.slice(8)}</span><span class="dots">${dots}</span></button>`;
     }
     title=`${MONL[m-1]} ${y}`;
     sub=nPlan?`${nDone} de ${nPlan} hechas`:"";
     body=`<div class="mgrid">${"LMXJVSD".split("").map(l=>`<span class="mh">${l}</span>`).join("")}${cells}</div>
-      <div class="legend"><span><i class="dot ok"></i>Hecha</span><span><i class="dot todo"></i>Pendiente</span><span><i class="dot miss"></i>Saltada</span></div>`;
+      <div class="legend"><span><i class="dot ok"></i>Hecha</span><span><i class="dot part"></i>Parcial</span><span><i class="dot todo"></i>Pendiente</span><span><i class="dot miss"></i>Saltada</span></div>`;
   }
   let det="";
   if(cal.sel){const inf=dayInfo(cal.sel),ln=dayLines(cal.sel,inf);
@@ -796,6 +797,9 @@ async function loadData(){
   H={};str.data.forEach(r=>(r.exercises||[]).forEach(e=>{if(e.name&&e.load_kg!=null)H[e.name]={date:r.session_date,load_kg:+e.load_kg,reps_done:e.reps_done,top:!!e.top}}));
   if(ftp.data.length)FTP=ftp.data.at(-1).ftp_watts;
   $("ftpNow").innerHTML=`${FTP}<span class="unit">W</span>`;
+  if(W.length){const kg=avg7(), wkg=FTP/kg, goal=FTP/W1[1];
+    $("wkgNow").innerHTML=`${nf(wkg,2)}<span class="unit">W/kg</span>`;
+    $("wkgSub").textContent=`con ${nf(kg,1)} kg (media 7 días) · a ${nf(W1[1],0)} kg: ${nf(goal,2)}`}
   const done=ftp.data.filter(t=>t.test_date>="2026-12-01").length;
   $("ftpTests").textContent=`${done}/2`;
   $("ftpNext").textContent=done===0?"Próximo test 1 dic":done===1?"Próximo test 9 feb":"Tests completados";

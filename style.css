@@ -88,7 +88,7 @@ details[open] summary::before{transform:rotate(45deg)}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .wd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-radius:10px;background:var(--surface2);font-size:12px;color:var(--muted);font-weight:600}
 .wd svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:3}
-.wd.ok{background:var(--ok-soft);color:var(--ok)} .wd.miss{background:var(--bad-soft);color:var(--bad)} .wd.today{background:var(--accent-soft);color:var(--accent)}
+.wd.ok{background:var(--ok-soft);color:var(--ok)} .wd.part{background:var(--warn-soft);color:var(--warn)} .wd.miss{background:var(--bad-soft);color:var(--bad)} .wd.today{background:var(--accent-soft);color:var(--accent)}
 .wline{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .bar{height:8px;background:var(--surface2);border-radius:99px;overflow:hidden}
 .bar span{display:block;height:100%;background:var(--accent);border-radius:99px}
@@ -109,6 +109,8 @@ svg text{fill:var(--muted);font-family:var(--body);font-size:11px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 @media (min-width:640px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.metrics.m4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:640px){.metrics.m4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .metric{display:flex;flex-direction:column;gap:4px;min-width:0}
 
 /* Fuerza */
@@ -204,7 +206,7 @@ button.wd{border:0;font-family:var(--body);cursor:pointer;min-height:52px;justif
 .md.out{opacity:.35}.md.today{background:var(--accent-soft);color:var(--accent)}
 .md .dots{display:flex;gap:3px;min-height:6px;flex-wrap:wrap;justify-content:center;padding:0 2px}
 .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--muted)}
-.dot.ok{background:var(--ok)}.dot.miss{background:var(--bad)}.dot.unk{background:var(--warn)}.dot.today{background:var(--accent)}.dot.todo{background:#4d6573}
+.dot.ok{background:var(--ok)}.dot.part{background:var(--warn)}.dot.miss{background:var(--bad)}.dot.unk{background:var(--warn)}.dot.today{background:var(--accent)}.dot.todo{background:#4d6573}
 .legend i.dot{width:8px;height:8px;border-radius:50%}
 .dayd{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column}
 .dayd .row{align-items:center}
