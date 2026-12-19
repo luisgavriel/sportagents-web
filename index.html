@@ -64,10 +64,10 @@
         <button data-r="30">30 días</button><button data-r="90" aria-pressed="true">90 días</button><button data-r="0">Todo</button>
       </div>
       <section class="card" id="cardWeight" aria-label="Peso">
-        <div class="row between"><h2>Peso</h2><span class="sub">Objetivo 67 kg el 28 feb</span></div>
+        <div class="row between"><h2>Peso</h2><span class="sub" id="weightGoalSub"></span></div>
         <div class="row" id="weightStats" style="gap:10px;align-items:stretch"></div>
         <div class="chart" id="chWeight"></div>
-        <div class="legend"><span><i style="background:var(--accent)"></i>Pesadas</span><span><i style="background:var(--muted);height:2px"></i>Línea objetivo 71,4 → 67 kg</span><span>Toca el gráfico para ver el valor</span></div>
+        <div class="legend"><span><i style="background:var(--accent)"></i>Pesadas</span><span id="weightGoalLegend" hidden><i style="background:var(--muted);height:2px"></i>Línea objetivo</span><span>Toca el gráfico para ver el valor</span></div>
       </section>
       <section class="card" id="cardLoad" aria-label="Estado de forma">
         <div class="row between"><h2>Estado de forma</h2><span class="sub">Con la carga de Garmin</span></div>
@@ -104,7 +104,7 @@
         <div class="metrics m4">
           <div class="metric"><span class="eyebrow">FTP</span><span class="num" id="ftpNow">—</span><span class="sub" id="ftpNext"></span></div>
           <div class="metric"><span class="eyebrow">VO2 máx bici</span><span class="num" id="vo2Now">—</span><span class="sub" id="vo2Delta"></span></div>
-          <div class="metric"><span class="eyebrow">Tests FTP</span><span class="num" id="ftpTests">0/2</span><span class="sub">1 dic y 9 feb</span></div>
+          <div class="metric"><span class="eyebrow">Tests FTP</span><span class="num" id="ftpTests">—</span><span class="sub" id="ftpTestsSub"></span></div>
           <div class="metric"><span class="eyebrow">Potencia/peso</span><span class="num" id="wkgNow">—</span><span class="sub" id="wkgSub"></span></div>
         </div>
       </section>

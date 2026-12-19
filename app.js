@@ -1,6 +1,6 @@
 // SportAgents · web de entrenamientos (modo oscuro)
 // Datos de garmin_daily por día: [fecha, FCreposo, HRV, HRVsemanal, estado, puntSueño, horasSueño, BBmax, VO2bici, minVigorosos, VO2carrera]
-let A={},E=[],ACT_OK=false,SD={},H={},G=[],W=[],P={},R=[],BASE={low:55,high:74},FTP=225,sb=null,lastSaved=null;
+let PROFILE={},A={},E=[],ACT_OK=false,SD={},H={},G=[],W=[],P={},R=[],BASE={low:55,high:74},FTP=225,sb=null,lastSaved=null;
 const SPORT={bike:"Bici",run:"Carrera",strength:"Fuerza"};
 const DOW=["dom","lun","mar","mié","jue","vie","sáb"];
 const DOWL=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
@@ -199,12 +199,19 @@ function renderHoy(){
   $("sessionsCard").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{state.place=b.dataset.go;state.pick={};syncSeg();generate();show("fuerza")});
   renderWeight();
 }
-// ---- Peso frente a la línea objetivo (71,4 kg el 1 dic → 67 kg el 28 feb)
-const W0=["2026-11-24",71.4],W1=["2027-02-28",67];
-const PER_DAY=(W0[1]-W1[1])/((ts(W1[0])-ts(W0[0]))/864e5);
+// ---- Peso frente a la línea objetivo de cada atleta (web.v_profile.goals; Luis: 71,4 kg el 24 nov → 67 kg el 28 feb).
+// Sin objetivo (GOAL=false) se enseñan solo las pesadas.
+let W0=null,W1=null,PER_DAY=0,GOAL=false;
+function setGoal(g){
+  GOAL=!!(g&&g.goalStartDate&&g.goalEndDate&&g.goalStartKg!=null&&g.goalEndKg!=null);
+  if(!GOAL){W0=W1=null;PER_DAY=0;return}
+  W0=[g.goalStartDate,+g.goalStartKg];W1=[g.goalEndDate,+g.goalEndKg];
+  PER_DAY=(W0[1]-W1[1])/((ts(W1[0])-ts(W0[0]))/864e5);
+}
+const fmtGoalDay=d=>new Date(d+"T12:00:00").toLocaleDateString("es-ES",{day:"numeric",month:"short"}).replace(".","");
 function targetAt(d){const t=ts(d);if(t<=ts(W0[0]))return W0[1];if(t>=ts(W1[0]))return W1[1];return W0[1]-(t-ts(W0[0]))/864e5*PER_DAY}
 function avg7(){const t=ts(W.at(-1)[0]);const w=W.filter(x=>ts(x[0])>t-7*864e5).map(x=>x[1]);return w.reduce((a,b)=>a+b,0)/w.length}
-function weightGap(){if(!W.length)return null;const a=avg7(),diff=targetAt(W.at(-1)[0])-a;return {a,diff,days:Math.round(Math.abs(diff)/PER_DAY)}}
+function weightGap(){if(!W.length||!GOAL)return null;const a=avg7(),diff=targetAt(W.at(-1)[0])-a;return {a,diff,days:Math.round(Math.abs(diff)/PER_DAY)}}
 function trend28(){
   if(!W.length)return null;const t1=ts(W.at(-1)[0]);const p=W.filter(w=>ts(w[0])>t1-28*864e5);
   if(p.length<3||(ts(p.at(-1)[0])-ts(p[0][0]))<10*864e5)return null;
@@ -217,12 +224,15 @@ const gapTxt=g=>onLine(g)?"En la línea":`${nf(Math.abs(g.diff),1)} kg ${g.diff>
 function renderWeight(){
   const el=$("weightCard");
   if(!W.length){el.innerHTML='<h3>Peso</h3><div class="sub">Sin pesadas todavía</div>';return}
+  if(!GOAL){el.innerHTML=`<div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Peso · media 7 días</span><span><span class="num">${nf(avg7(),1)}</span><span class="unit">kg</span></span></div>
+    <div class="row between"><span class="sub">Sin objetivo de peso</span><button class="small-btn quiet" data-card="cardWeight">Ver gráfico ${svgI(IC.chev)}</button></div>`;
+    el.querySelector("[data-card]").onclick=()=>goChart("cardWeight");return}
   const g=weightGap(), ahead=g.diff>=0, pct=Math.max(0,Math.min(1,(W0[1]-g.a)/(W0[1]-W1[1])));
   el.innerHTML=`<div class="row between" style="align-items:flex-start">
       <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">Peso · media 7 días</span><span><span class="num">${nf(g.a,1)}</span><span class="unit">kg</span></span></div>
       <span class="chip ${gapCls(g)}">${gapTxt(g)}</span></div>
-    <div class="bar" role="img" aria-label="Camino hacia 67 kg: ${Math.round(pct*100)} %"><span style="width:${Math.max(2,pct*100)}%"></span></div>
-    <div class="row between"><span class="sub">71,4 → 67 kg el 28 feb</span><button class="small-btn quiet" data-card="cardWeight">Ver gráfico ${svgI(IC.chev)}</button></div>`;
+    <div class="bar" role="img" aria-label="Camino hacia ${nf(W1[1],1)} kg: ${Math.round(pct*100)} %"><span style="width:${Math.max(2,pct*100)}%"></span></div>
+    <div class="row between"><span class="sub">${nf(W0[1],1)} → ${nf(W1[1],1)} kg el ${fmtGoalDay(W1[0])}</span><button class="small-btn quiet" data-card="cardWeight">Ver gráfico ${svgI(IC.chev)}</button></div>`;
   el.querySelector("[data-card]").onclick=()=>goChart("cardWeight");
 }
 // ---- Aviso de fin de plan
@@ -400,16 +410,26 @@ function renderProgreso(){
 }
 function renderWeightChart(x0p){
   if(!W.length){$("chWeight").innerHTML='<div class="sub">Sin pesadas todavía</div>';$("weightStats").innerHTML="";return}
+  if(!GOAL){
+    const pts=W.filter(w=>ts(w[0])>=x0p).length?W.filter(w=>ts(w[0])>=x0p):W.slice(-1), tr=trend28();
+    $("weightStats").innerHTML=`<div class="stat"><span class="big">${nf(avg7(),1)}</span><span class="sub">kg (media 7 días)</span></div>
+      <div class="stat"><span class="big">${tr==null?"—":(tr>0?"+":"")+nf(tr,2)}</span><span class="sub">kg/semana (4 sem.)</span></div>`;
+    const vals=pts.map(w=>w[1]), x0=ts(pts[0][0]), x1=Math.max(ts(pts.at(-1)[0]),x0+864e5);
+    const yMin=Math.floor(Math.min(...vals)-0.5), yMax=Math.ceil(Math.max(...vals)+0.5);
+    const xt=[];{const d=new Date(x0);d.setDate(1);for(let k=0;k<6;k++){d.setMonth(d.getMonth()+1);const iso=d.toLocaleDateString("sv-SE");if(ts(iso)<=x1)xt.push(iso)}}
+    lineChart($("chWeight"),{x0,x1,yMin,yMax,yTicks:ticks(yMin,yMax,3),xTicks:xt,label:"Peso",
+      series:[{pts,color:"var(--accent)",w:2.4,dots:true,r:2.5,end:true}],tip:{pts,unit:" kg",dec:1}});
+    return}
   const g=weightGap(), ahead=g.diff>=0, tr=trend28();
   $("weightStats").innerHTML=`<div class="stat ${gapCls(g)}"><span class="big">${gapTxt(g)}</span><span class="sub">${g.days?`≈ ${g.days} día${g.days===1?"":"s"} ${ahead?"de ventaja":"de retraso"} sobre la línea`:"justo en la línea"}</span></div>
     <div class="stat"><span class="big">${tr==null?"—":(tr>0?"+":"")+nf(tr,2)}</span><span class="sub">kg/semana (4 sem.)</span></div>
-    <div class="stat"><span class="big">${nf(g.a-W1[1],1)}</span><span class="sub">kg hasta 67</span></div>`;
+    <div class="stat"><span class="big">${nf(g.a-W1[1],1)}</span><span class="sub">kg hasta ${nf(W1[1],1)}</span></div>`;
   const first=W.find(w=>ts(w[0])>=x0p)||W.at(-1);
   const x0=Math.min(ts(first[0]),ts(W0[0])), vals=W.filter(w=>ts(w[0])>=x0).map(w=>w[1]);
-  const yMax=Math.ceil(Math.max(W0[1],...vals)+0.3), yMin=66.5;
+  const yMax=Math.ceil(Math.max(W0[1],...vals)+0.3), yMin=Math.floor(Math.min(W1[1],...vals))-0.5;
   const xt=[];{const d=new Date(x0);d.setDate(1);for(let k=0;k<6;k++){d.setMonth(d.getMonth()+1);const iso=d.toLocaleDateString("sv-SE");if(ts(iso)<=ts(W1[0]))xt.push(iso)}}
   const pts=W.filter(w=>ts(w[0])>=x0);
-  lineChart($("chWeight"),{x0,x1:ts(W1[0]),yMin,yMax,yTicks:ticks(67,yMax-0.5|0,3),xTicks:xt,label:"Peso frente a la línea objetivo",
+  lineChart($("chWeight"),{x0,x1:ts(W1[0]),yMin,yMax,yTicks:ticks(Math.round(W1[1]),yMax-0.5|0,3),xTicks:xt,label:"Peso frente a la línea objetivo",
     series:[{pts:[[new Date(x0).toLocaleDateString("sv-SE"),W0[1]],W0,W1],color:"var(--muted)",w:1.5,dash:"5 5"},{pts,color:"var(--accent)",w:2.4,dots:true,r:2.5,end:true}],tip:{pts,unit:" kg",dec:1}});
 }
 function renderVo2(sub,x0,x1,xt){
@@ -789,11 +809,17 @@ function mapSession(row){
   const steps=(d.steps||[]);
   const trivial=steps.length===1&&!steps[0].target&&!steps[0].note;
   return {h:d.start_local||"",sport:SPORT_MAP[row.sport]||row.sport,raw:row.sport,name:d.name||row.sport,min:d.duration_min||0,
-    key:(d.tags||[]).includes("key"),desc:d.description||"",steps:trivial?[]:steps.map(stepText),rawSteps:steps,id:row.id};
+    key:(d.tags||[]).includes("key"),tags:d.tags||[],desc:d.description||"",steps:trivial?[]:steps.map(stepText),rawSteps:steps,id:row.id};
 }
 async function loadData(){
   const since=new Date();since.setDate(since.getDate()-180);
   const sinceISO=since.toLocaleDateString("sv-SE");
+  // Perfil del atleta de la sesión: nombre, objetivos de peso y FTP con el que se escribió su plan
+  const prof=await sb.from("v_profile").select("*").maybeSingle();
+  if(prof.error)throw prof.error;
+  PROFILE=prof.data||{};setGoal(PROFILE.goals);if(PROFILE.ftp_default)FTP=PROFILE.ftp_default;
+  const gl=$("weightGoalSub");if(gl)gl.textContent=GOAL?`Objetivo ${nf(W1[1],1)} kg el ${fmtGoalDay(W1[0])}`:"";
+  const gle=$("weightGoalLegend");if(gle){gle.hidden=!GOAL;if(GOAL)gle.lastChild.textContent=`Línea objetivo ${nf(W0[1],1)} → ${nf(W1[1],1)} kg`}
   const [rec,wt,plan,rep,ftp,str]=await Promise.all([
     sb.from("v_recovery").select("*").gte("calendar_date",sinceISO).order("calendar_date"),
     sb.from("v_weight").select("*").order("measured_at"),
@@ -821,12 +847,16 @@ async function loadData(){
   H={};str.data.forEach(r=>(r.exercises||[]).forEach(e=>{if(e.name&&e.load_kg!=null)H[e.name]={date:r.session_date,load_kg:+e.load_kg,reps_done:e.reps_done,top:!!e.top}}));
   if(ftp.data.length)FTP=ftp.data.at(-1).ftp_watts;
   $("ftpNow").innerHTML=`${FTP}<span class="unit">W</span>`;
-  if(W.length){const kg=avg7(), wkg=FTP/kg, goal=FTP/W1[1];
+  if(W.length){const kg=avg7(), wkg=FTP/kg;
     $("wkgNow").innerHTML=`${nf(wkg,2)}<span class="unit">W/kg</span>`;
-    $("wkgSub").textContent=`con ${nf(kg,1)} kg (media 7 días) · a ${nf(W1[1],0)} kg: ${nf(goal,2)}`}
-  const done=ftp.data.filter(t=>t.test_date>="2026-12-01").length;
-  $("ftpTests").textContent=`${done}/2`;
-  $("ftpNext").textContent=done===0?"Próximo test 1 dic":done===1?"Próximo test 9 feb":"Tests completados";
+    $("wkgSub").textContent=`con ${nf(kg,1)} kg (media 7 días)`+(GOAL?` · a ${nf(W1[1],0)} kg: ${nf(FTP/W1[1],2)}`:"")}
+  // Tests FTP del plan del atleta (sesiones con la etiqueta «test»)
+  const tests=Object.keys(P).sort().filter(d=>P[d].some(x=>(x.tags||[]).includes("test")));
+  const done=tests.length?ftp.data.filter(t=>t.test_date>=tests[0]).length:0;
+  const next=tests.find(d=>d>=todayISO()&&!ftp.data.some(t=>t.test_date===d));
+  $("ftpTests").textContent=tests.length?`${Math.min(done,tests.length)}/${tests.length}`:"—";
+  $("ftpTestsSub").textContent=tests.length?tests.map(fmtGoalDay).join(", ").replace(/, ([^,]*)$/," y $1"):"sin tests en el plan";
+  $("ftpNext").textContent=next?`Próximo test ${fmtGoalDay(next)}`:tests.length?"Tests completados":"";
 }
 // Historial de cargas: última vez que se hizo cada ejercicio
 function suggest(name,deload){
