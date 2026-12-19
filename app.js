@@ -570,19 +570,42 @@ function syncSeg(){
   renderKit();
 }
 const repsOf=p=>p==="core"?"30–40 s":p==="unilateral"?"8–10 por lado":state.place==="casa"?"10–15":(state.dur===55?"8–12":"6–10");
+// Tiempo estimado de la sesión en minutos: segundos por serie según repeticiones y tempo, 20 s de cambio
+// entre los ejercicios de una superserie, descansos entre rondas (el último, como mucho 60 s, como en el
+// modo entreno) y 5′ de calentamiento más 3′ de vuelta a la calma.
+function setSecs(p,name,reps){
+  if(p==="core")return 35;
+  const n=String(reps).match(/\d+/g)?.map(Number)||[10], mid=n.length>1?(n[0]+n[1])/2:n[0];
+  const perRep=/tempo/i.test(name)?5:3, sides=/por lado/.test(reps)||/una (mano|pierna)/i.test(name)?2:1;
+  return mid*perRep*sides+10;
+}
+function estMin(list,sets,rest){
+  const byBlock={};list.filter(e=>e.name).forEach(e=>(byBlock[e.tag[0]]=byBlock[e.tag[0]]||[]).push(e));
+  let secs=(5+3)*60;
+  Object.values(byBlock).forEach(ex=>{
+    const round=ex.reduce((a,e)=>a+setSecs(e.pattern,e.name,e.reps),0)+20*(ex.length-1);
+    secs+=sets*round+(sets-1)*rest+Math.min(rest,60);
+  });
+  return Math.round(secs/60);
+}
 function generate(){
   if(!$("daySel").value)return;
   const rec=G.length?recovery():{lvl:"ok"};
   const deload=state.type==="descarga";
-  let sets=deload?2:3; if(rec.lvl==="bad")sets=Math.max(2,sets-1);
+  // 55′ = una serie más por superserie (4) y, en el gimnasio, 2′ de descanso para los básicos con barra
+  const base=state.dur===55?4:3;
+  let sets=deload?base-1:base; if(rec.lvl==="bad")sets=Math.max(2,sets-1);
   const blocks=state.dur===25?BLOCKS.slice(0,2):BLOCKS;
-  const rest=state.dur===25?60:90;
+  const rest=state.dur===25?60:state.dur===55&&state.place==="gym"?120:90;
+  const est=estMin(blocks.flatMap(([tag,pats])=>pats.map((p,j)=>{const o=options(p);if(state.pick[tag+p]==null)state.pick[tag+p]=(state.seed+j)%Math.max(1,o.length);const ex=o[state.pick[tag+p]%Math.max(1,o.length)];return {tag:tag+(j+1),pattern:p,name:ex?ex[0]:null,reps:repsOf(p)}})),sets,rest);
+  const whyShort=est<state.dur-5?(rec.lvl==="bad"?" Sale más corta porque hoy hay una serie menos por recuperación baja.":deload?" Sale más corta por la semana de descarga.":""):"";
   const d=$("daySel").value;
   let html=`<div class="row between" style="flex-wrap:nowrap;align-items:flex-start">
       <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">${fmtD(d)} · ${deload?"semana de descarga":"semana normal"}</span>
-      <h2>${state.place==="casa"?"Casa":"Gimnasio"} · ${state.dur}′ · ${blocks.length} superseries</h2></div>
+      <h2>${state.place==="casa"?"Casa":"Gimnasio"} · ${blocks.length} superseries × ${sets}</h2>
+      <span class="chip plain" style="align-self:flex-start">Unos ${est}′ en total</span></div>
       <button class="icon-btn" id="genBtn" aria-label="Generar otro entreno">${svgI(IC.redo)}</button></div>
-    <div class="sub">Calentamiento 5′. ${sets} series de ${repsOf("rodilla")} repeticiones dejando 2 en recámara${deload?", carga −20 %":""}. Descanso ${state.dur===25?"60 s":"75–90 s"} entre superseries.${rec.lvl==="bad"?" Recuperación baja: una serie menos.":""}</div>`;
+    <div class="sub">Calentamiento 5′. ${sets} series de ${repsOf("rodilla")} repeticiones dejando 2 en recámara${deload?", carga −20 %":""}. Descanso ${rest===120?"2′":rest+" s"} entre rondas.${rec.lvl==="bad"?" Recuperación baja: una serie menos.":""} Tiempo estimado ${est}′ con calentamiento y vuelta a la calma.${whyShort}</div>`;
   let idx=0;
   blocks.forEach(([tag,pats])=>{
     pats.forEach((p,j)=>{
@@ -604,7 +627,7 @@ function generate(){
     <div class="row" style="gap:10px"><button class="btn ghost" id="garminBtn" style="flex:1">Enviar a Garmin</button><button class="btn quiet" id="saveBtn" style="flex:1">Guardar como hecha</button></div>
     <span class="sub" id="garminNote"></span><span class="sub" id="saveNote">Apunta kilos y repeticiones de la última serie, o usa «Empezar entreno» y se apuntan solos.</span>`;
   state.current=blocks.flatMap(([tag,pats])=>pats.map((p,j)=>{const o=options(p);const ex=o[state.pick[tag+p]%Math.max(1,o.length)];return {tag:tag+(j+1),pattern:p,name:ex?ex[0]:null,sets,reps:repsOf(p)}}));
-  state.sets=sets;state.rest=rest;
+  state.sets=sets;state.rest=rest;state.est=est;
   $("workout").innerHTML=html;
   renderKit();
   $("workout").querySelectorAll(".swap").forEach(b=>b.onclick=()=>{state.pick[b.dataset.k]++;generate()});
@@ -823,13 +846,13 @@ async function saveSession(){
   const d=$("daySel").value, ses=(P[d]||[]).find(s=>s.sport==="strength");
   const num=id=>{const v=$(id)?.value;return v===""||v==null?null:+v};
   const exercises=state.current.map((e,i)=>({...e,load_kg:num("kg-"+i),reps_done:num("reps-"+i),top:!!$("top-"+i)?.checked,done:true}));
-  const row={plan_session_id:ses?ses.id:null,session_date:d,place:state.place,duration_min:state.dur,deload:state.type==="descarga",exercises,done_at:new Date().toISOString()};
+  const row={plan_session_id:ses?ses.id:null,session_date:d,place:state.place,duration_min:state.est||state.dur,deload:state.type==="descarga",exercises,done_at:new Date().toISOString()};
   $("saveNote").textContent="Guardando…";
   const q=lastSaved?sb.from("strength_sessions").update(row).eq("id",lastSaved).select("id").single():sb.from("strength_sessions").insert(row).select("id").single();
   const {data,error}=await q;
   if(error){$("saveNote").textContent="No se pudo guardar: "+error.message;return}
   lastSaved=data.id;
-  SD[d]=state.dur;renderWeek();
+  SD[d]=row.duration_min;renderWeek();
   exercises.forEach(e=>{if(e.name&&e.load_kg!=null)H[e.name]={date:d,load_kg:e.load_kg,reps_done:e.reps_done,top:e.top}});
   $("saveNote").textContent="Guardada como hecha. Si corriges algo, vuelve a pulsar y se actualiza.";
   toast("Entreno guardado como hecho");
@@ -840,7 +863,7 @@ async function sendToGarmin(){
   const d=$("daySel").value;
   const exercises=state.current.filter(e=>e.name).map(e=>{const v=$("kg-"+state.current.indexOf(e))?.value;const sug=suggest(e.name,state.type==="descarga");
     return {tag:e.tag,name:e.name,reps:e.reps,load_kg:v!==""&&v!=null?+v:(sug?sug.kg:null)}});
-  const row={session_date:d,place:state.place,duration_min:state.dur,sets:state.sets,rest_s:state.rest,exercises,requested_at:new Date().toISOString()};
+  const row={session_date:d,place:state.place,duration_min:state.est||state.dur,sets:state.sets,rest_s:state.rest,exercises,requested_at:new Date().toISOString()};
   $("garminNote").textContent="Enviando…";
   const {error}=await sb.from("garmin_strength").upsert(row);
   if(error){$("garminNote").textContent="No se pudo guardar: "+error.message;return}
