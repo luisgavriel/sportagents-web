@@ -556,23 +556,42 @@ function renderEndurance(x0,x1,xt){
 }
 
 // ---- Generador de fuerza
-const KIT={
+// Material por lugar: [id, etiqueta, marcado al empezar]. Por defecto, el de Luis. Cada atleta puede tener el suyo
+// en web.equipment (v_profile.equipment): lista de ids del catálogo KIT_ALL o de [id, etiqueta, marcado].
+let KIT={
   casa:[["db","Mancuernas de 8 kg",true],["kb","2 kettlebells de 12 kg",true],["bench","Banco",true]],
   gym:[["db","Mancuernas (todos los pesos)",true],["bench","Bancos",true],["bar","Barra de dominadas",true],["cable","Poleas",true],["barbell","Barra olímpica y rack",true]]
 };
-// Ejercicios por patrón y lugar; need = material requerido. Solo peso libre, sin máquinas.
+const KIT_ALL={db:"Mancuernas",kb:"Kettlebells",bench:"Banco",bar:"Barra de dominadas",cable:"Poleas",barbell:"Barra olímpica y rack",
+  smith:"Multipower (máquina Smith)",jammer:"Jammer Arms",legext:"Extensión y curl de piernas del banco"};
+function kitFromProfile(eq){
+  for(const place of ["casa","gym"]){
+    const items=eq&&Array.isArray(eq[place])?eq[place]:[];
+    const list=items.map(it=>Array.isArray(it)?it:KIT_ALL[it]?[it,KIT_ALL[it],true]:null).filter(Boolean);
+    if(list.length){KIT[place]=list;kitState[place]=Object.fromEntries(list.map(k=>[k[0],k[2]]))}
+  }
+}
+// Con multipower o barra en casa, la casa se entrena como un gimnasio (cargas altas, menos repeticiones)
+const heavy=()=>state.place==="gym"||!!(kitState.casa.smith||kitState.casa.barbell);
+// Ejercicios por patrón y lugar; need = material requerido. Peso libre, y multipower/poleas para quien lo tiene en casa.
 const LIB={
-  rodilla:{casa:[["Sentadilla frontal con 2 kettlebells (24 kg)","kb"],["Sentadilla búlgara con kettlebells, pie atrás en el banco","kb"],["Sentadilla goblet con kettlebell, tempo 3-1-1","kb"]],
+  rodilla:{casa:[["Sentadilla frontal con 2 kettlebells (24 kg)","kb"],["Sentadilla búlgara con kettlebells, pie atrás en el banco","kb"],["Sentadilla goblet con kettlebell, tempo 3-1-1","kb"],
+                 ["Sentadilla en multipower","smith"],["Sentadilla búlgara en multipower, pie atrás en el banco","smith"],["Sentadilla trasera con barra en el rack","barbell"],["Extensión de cuádriceps en el banco","legext"]],
            gym:[["Sentadilla trasera con barra","barbell"],["Sentadilla frontal con barra","barbell"],["Sentadilla búlgara con mancuernas","db"]]},
-  traccion:{casa:[["Remo con kettlebell a una mano apoyado en el banco","kb"],["Remo con 2 kettlebells con el pecho en el banco inclinado","kb"],["Remo renegado con mancuernas","db"]],
+  traccion:{casa:[["Remo con kettlebell a una mano apoyado en el banco","kb"],["Remo con 2 kettlebells con el pecho en el banco inclinado","kb"],["Remo renegado con mancuernas","db"],
+                  ["Dominadas (lastradas si haces más de 8)","bar"],["Jalón al pecho en polea alta","cable"],["Remo sentado en polea baja","cable"],["Remo invertido en la barra del multipower","smith"]],
             gym:[["Dominadas (lastradas si haces más de 8)","bar"],["Remo con mancuerna a una mano en el banco","db"],["Remo en polea baja de pie","cable"]]},
-  bisagra:{casa:[["Swing con kettlebell","kb"],["Peso muerto rumano a una pierna con kettlebell","kb"],["Hip thrust a una pierna con la espalda en el banco",null]],
+  bisagra:{casa:[["Swing con kettlebell","kb"],["Peso muerto rumano a una pierna con kettlebell","kb"],["Hip thrust a una pierna con la espalda en el banco",null],
+                 ["Peso muerto rumano en multipower","smith"],["Hip thrust en multipower con la espalda en el banco","smith"],["Curl femoral en el banco","legext"],["Pull-through en polea baja","cable"]],
            gym:[["Peso muerto rumano con barra","barbell"],["Hip thrust con barra","barbell"],["Peso muerto rumano con mancuernas","db"]]},
-  empuje:{casa:[["Flexiones con los pies en el banco",null],["Press de banca con mancuernas de 8 kg, tempo 3-1-1","db"],["Press militar con kettlebell a una mano","kb"]],
+  empuje:{casa:[["Flexiones con los pies en el banco",null],["Press de banca con mancuernas de 8 kg, tempo 3-1-1","db"],["Press militar con kettlebell a una mano","kb"],
+                ["Press de banca en multipower","smith"],["Press inclinado en multipower","smith"],["Press militar sentado en multipower","smith"],["Press de pecho con Jammer Arms","jammer"]],
           gym:[["Press de banca con barra","barbell"],["Press inclinado con barra","barbell"],["Press de banca con mancuernas","db"]]},
-  unilateral:{casa:[["Step-up al banco con kettlebells","kb"],["Zancada atrás con kettlebells","kb"],["Gemelo a una pierna con mancuerna","db"]],
+  unilateral:{casa:[["Step-up al banco con kettlebells","kb"],["Zancada atrás con kettlebells","kb"],["Gemelo a una pierna con mancuerna","db"],
+                    ["Zancada atrás en multipower","smith"],["Step-up al banco en multipower","smith"],["Gemelo de pie en multipower","smith"]],
               gym:[["Zancada caminando con mancuernas","db"],["Step-up al banco con mancuernas","db"],["Gemelo a una pierna con mancuerna","db"]]},
-  core:{casa:[["Paseo del granjero con 2 kettlebells (40 m)","kb"],["Dead bug",null],["Plancha lateral",null]],
+  core:{casa:[["Paseo del granjero con 2 kettlebells (40 m)","kb"],["Dead bug",null],["Plancha lateral",null],
+              ["Pallof en polea","cable"],["Leñador en polea alta","cable"]],
         gym:[["Pallof en polea","cable"],["Paseo del granjero con mancuernas pesadas","db"],["Rueda abdominal o plancha con toque de hombro",null]]}
 };
 const PAT_LABEL={rodilla:"rodilla",traccion:"tracción",bisagra:"bisagra de cadera",empuje:"empuje",unilateral:"unilateral",core:"core"};
@@ -589,7 +608,7 @@ function syncSeg(){
   [["placeSeg","p",state.place],["durSeg","d",String(state.dur)],["typeSeg","t",state.type]].forEach(([id,k,v])=>$(id).querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset[k]===v)));
   renderKit();
 }
-const repsOf=p=>p==="core"?"30–40 s":p==="unilateral"?"8–10 por lado":state.place==="casa"?"10–15":(state.dur===55?"8–12":"6–10");
+const repsOf=p=>p==="core"?"30–40 s":p==="unilateral"?"8–10 por lado":!heavy()?"10–15":(state.dur===55?"8–12":"6–10");
 // Tiempo estimado de la sesión en minutos: segundos por serie según repeticiones y tempo, 20 s de cambio
 // entre los ejercicios de una superserie, descansos entre rondas (el último, como mucho 60 s, como en el
 // modo entreno) y 5′ de calentamiento más 3′ de vuelta a la calma.
@@ -617,7 +636,7 @@ function generate(){
   // Las series las marca la duración elegida: con recuperación baja no se quita ninguna, se pide más margen (3 en recámara)
   const sets=deload?base-1:base, rir=rec.lvl==="bad"?3:2;
   const blocks=state.dur===25?BLOCKS.slice(0,2):BLOCKS;
-  const rest=state.dur===25?60:state.dur===55&&state.place==="gym"?120:90;
+  const rest=state.dur===25?60:state.dur===55&&heavy()?120:90;
   const est=estMin(blocks.flatMap(([tag,pats])=>pats.map((p,j)=>{const o=options(p);if(state.pick[tag+p]==null)state.pick[tag+p]=(state.seed+j)%Math.max(1,o.length);const ex=o[state.pick[tag+p]%Math.max(1,o.length)];return {tag:tag+(j+1),pattern:p,name:ex?ex[0]:null,reps:repsOf(p)}})),sets,rest);
   const whyShort=est<state.dur-5?(deload?" Sale más corta por la semana de descarga.":""):"";
   const d=$("daySel").value;
@@ -697,7 +716,9 @@ function startTrainer(){
 function stopTimer(){if(TR&&TR.timer){clearInterval(TR.timer);TR.timer=null}}
 // Carga de partida cuando no hay historial: la del material que nombra el ejercicio
 function defKg(name){const m=name.match(/\((\d+(?:,\d+)?) kg\)/)||name.match(/de (\d+) kg/);if(m)return +m[1].replace(",",".");
-  const n=name.toLowerCase();if(n.includes("barra"))return 20;if(n.includes("2 kettlebells"))return 24;if(n.includes("kettlebell"))return 12;
+  const n=name.toLowerCase();if(n.includes("multipower"))return n.includes("gemelo")||n.includes("sentadilla")||n.includes("peso muerto")||n.includes("hip thrust")?40:20;
+  if(n.includes("polea"))return 15;if(n.includes("jammer"))return 20;if(n.includes("en el banco")&&(n.includes("extensión")||n.includes("curl")))return 10;
+  if(n.includes("barra"))return 20;if(n.includes("2 kettlebells"))return 24;if(n.includes("kettlebell"))return 12;
   if(n.includes("mancuernas"))return state.place==="gym"?20:16;if(n.includes("mancuerna"))return state.place==="gym"?10:8;return state.place==="gym"?10:8}
 function renderTrainer(){
   stopTimer();
@@ -729,7 +750,7 @@ function renderTrainer(){
     $("trSkip").onclick=()=>{t.pos++;renderTrainer()};
   } else {
     const e=step.e, v=t.vals[e.i], isCore=e.pattern==="core", sg=suggest(e.name,state.type==="descarga");
-    const stepKg=state.place==="gym"?2.5:1;
+    const stepKg=heavy()?2.5:1;
     el.innerHTML=top(`${e.tag} · serie ${step.s} de ${state.sets}`,e.i)+bar+
       `<div style="display:flex;flex-direction:column;gap:8px;padding-top:4px"><span class="eyebrow">${e.tag[0]===e.tag?"":"Superserie "+e.tag[0]} · ${PAT_LABEL[e.pattern]}</span>
         <h1 style="font-size:32px;line-height:1.05">${esc(e.name)}</h1>
@@ -817,7 +838,7 @@ async function loadData(){
   // Perfil del atleta de la sesión: nombre, objetivos de peso y FTP con el que se escribió su plan
   const prof=await sb.from("v_profile").select("*").maybeSingle();
   if(prof.error)throw prof.error;
-  PROFILE=prof.data||{};setGoal(PROFILE.goals);if(PROFILE.ftp_default)FTP=PROFILE.ftp_default;
+  PROFILE=prof.data||{};setGoal(PROFILE.goals);kitFromProfile(PROFILE.equipment);if(PROFILE.ftp_default)FTP=PROFILE.ftp_default;
   const gl=$("weightGoalSub");if(gl)gl.textContent=GOAL?`Objetivo ${nf(W1[1],1)} kg el ${fmtGoalDay(W1[0])}`:"";
   const gle=$("weightGoalLegend");if(gle){gle.hidden=!GOAL;if(GOAL)gle.lastChild.textContent=`Línea objetivo ${nf(W0[1],1)} → ${nf(W1[1],1)} kg`}
   const [rec,wt,plan,rep,ftp,str]=await Promise.all([
@@ -862,7 +883,7 @@ async function loadData(){
 function suggest(name,deload){
   const h=H[name]; if(!h||h.load_kg==null)return null;
   let kg=h.load_kg, why="misma carga";
-  if(h.top){ if(state.place==="gym"){kg=h.load_kg+2.5;why="+2,5 kg: la última vez llegaste al tope"} else why="llegaste al tope: hazlo más lento (3-1-1) o pasa a la variante más difícil"}
+  if(h.top){ if(heavy()){kg=h.load_kg+2.5;why="+2,5 kg: la última vez llegaste al tope"} else why="llegaste al tope: hazlo más lento (3-1-1) o pasa a la variante más difícil"}
   if(deload){kg=Math.round(kg*0.8/2.5)*2.5;why="descarga: −20 %"}
   return {kg,why,h};
 }
