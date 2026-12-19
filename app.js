@@ -594,18 +594,19 @@ function generate(){
   const deload=state.type==="descarga";
   // 55′ = una serie más por superserie (4) y, en el gimnasio, 2′ de descanso para los básicos con barra
   const base=state.dur===55?4:3;
-  let sets=deload?base-1:base; if(rec.lvl==="bad")sets=Math.max(2,sets-1);
+  // Las series las marca la duración elegida: con recuperación baja no se quita ninguna, se pide más margen (3 en recámara)
+  const sets=deload?base-1:base, rir=rec.lvl==="bad"?3:2;
   const blocks=state.dur===25?BLOCKS.slice(0,2):BLOCKS;
   const rest=state.dur===25?60:state.dur===55&&state.place==="gym"?120:90;
   const est=estMin(blocks.flatMap(([tag,pats])=>pats.map((p,j)=>{const o=options(p);if(state.pick[tag+p]==null)state.pick[tag+p]=(state.seed+j)%Math.max(1,o.length);const ex=o[state.pick[tag+p]%Math.max(1,o.length)];return {tag:tag+(j+1),pattern:p,name:ex?ex[0]:null,reps:repsOf(p)}})),sets,rest);
-  const whyShort=est<state.dur-5?(rec.lvl==="bad"?" Sale más corta porque hoy hay una serie menos por recuperación baja.":deload?" Sale más corta por la semana de descarga.":""):"";
+  const whyShort=est<state.dur-5?(deload?" Sale más corta por la semana de descarga.":""):"";
   const d=$("daySel").value;
   let html=`<div class="row between" style="flex-wrap:nowrap;align-items:flex-start">
       <div style="display:flex;flex-direction:column;gap:6px"><span class="eyebrow">${fmtD(d)} · ${deload?"semana de descarga":"semana normal"}</span>
       <h2>${state.place==="casa"?"Casa":"Gimnasio"} · ${blocks.length} superseries × ${sets}</h2>
       <span class="chip plain" style="align-self:flex-start">Unos ${est}′ en total</span></div>
       <button class="icon-btn" id="genBtn" aria-label="Generar otro entreno">${svgI(IC.redo)}</button></div>
-    <div class="sub">Calentamiento 5′. ${sets} series de ${repsOf("rodilla")} repeticiones dejando 2 en recámara${deload?", carga −20 %":""}. Descanso ${rest===120?"2′":rest+" s"} entre rondas.${rec.lvl==="bad"?" Recuperación baja: una serie menos.":""} Tiempo estimado ${est}′ con calentamiento y vuelta a la calma.${whyShort}</div>`;
+    <div class="sub">Calentamiento 5′. ${sets} series de ${repsOf("rodilla")} repeticiones dejando ${rir} en recámara${deload?", carga −20 %":""}. Descanso ${rest===120?"2′":rest+" s"} entre rondas.${rec.lvl==="bad"?" Recuperación baja: mismas series, pero quédate con 3 repeticiones en recámara (baja un poco la carga si hace falta).":""} Tiempo estimado ${est}′ con calentamiento y vuelta a la calma.${whyShort}</div>`;
   let idx=0;
   blocks.forEach(([tag,pats])=>{
     pats.forEach((p,j)=>{
@@ -614,7 +615,7 @@ function generate(){
       if(state.pick[key]==null)state.pick[key]=(state.seed+j)%Math.max(1,opts.length);
       const ex=opts[state.pick[key]%Math.max(1,opts.length)];
       const isCore=p==="core", sg=ex?suggest(ex[0],deload):null;
-      const hint=ex&&!isCore?(sg?`última vez ${nf(sg.h.load_kg,1)} kg × ${sg.h.reps_done??"?"}${sg.h.top?" al tope":""}`:"primera vez: elige una carga con la que te sobren 2"):"";
+      const hint=ex&&!isCore?(sg?`última vez ${nf(sg.h.load_kg,1)} kg × ${sg.h.reps_done??"?"}${sg.h.top?" al tope":""}`:`primera vez: elige una carga con la que te sobren ${rir}`):"";
       html+=`<div class="ex"><span class="tag">${tag}${j+1}</span>
         <div style="display:flex;flex-direction:column;gap:3px;min-width:0"><span class="name">${ex?esc(ex[0]):"Sin material para este patrón"}</span><span class="sub">${sets} × ${repsOf(p)}${hint?" · "+hint:""}</span></div>
         <span class="acts">${ex&&GUIDES[ex[0]]?`<button class="small-btn" data-guide="${i}" aria-label="Guía: ${esc(ex[0])}">${svgI(IC.info)}<span class="lbl">Guía</span></button>`:""}${opts.length>1?`<button class="small-btn quiet swap" data-k="${key}" aria-label="Cambiar ejercicio">${svgI(IC.swap)}</button>`:""}</span>
