@@ -259,14 +259,18 @@ function dayInfo(iso){
   const t=todayISO(), ss=P[iso]||[], acts=(A[iso]||[]).map(a=>({...a,s:SPORT_OF(a.sport)}));
   const items=ss.map(s=>{
     let st,mins=0;
-    if(s.sport==="strength"&&SD[iso]){st="ok";mins=SD[iso]}
+    if(s.sport==="strength"&&SD[iso]){st="ok";mins=SD[iso];acts.forEach(a=>{if(a.s==="strength")a.used=true})}
     else{const a=acts.find(a=>a.s===s.sport&&!a.used);if(a){a.used=true;st="ok";mins=a.duration_min||0}}
     if(st==="ok"&&s.min>0&&mins<0.75*s.min)st="part";
     if(st!=="ok"&&st!=="part")st=iso>t?"todo":iso===t?"today":(ACT_OK||s.sport==="strength")?"miss":"unk";
     return {s,st,mins};
   });
   const extra=acts.filter(a=>!a.used);
-  if(SD[iso]&&!ss.some(s=>s.sport==="strength"))extra.push({s:"strength",duration_min:SD[iso]});
+  // Fuerza marcada en la web sin sesión en el plan: cuenta una vez (no también la copia de Garmin/Strava)
+  if(SD[iso]&&!ss.some(s=>s.sport==="strength")){
+    for(let i=extra.length-1;i>=0;i--)if(extra[i].s==="strength")extra.splice(i,1);
+    extra.push({s:"strength",duration_min:SD[iso]});
+  }
   return {items,extra};
 }
 const ST_LAB={ok:"Hecha",part:"Parcial",todo:"Pendiente",today:"Hoy",miss:"Saltada",unk:"Sin comprobar"};
@@ -861,9 +865,11 @@ async function loadData(){
   Object.values(P).forEach(a=>a.sort((x,y)=>x.h<y.h?-1:1));
   R=rep.data;
   SD={};str.data.forEach(r=>{SD[r.session_date]=(SD[r.session_date]||0)+(r.duration_min||0)});
-  A={};ACT_OK=false;
+  // Se arma en una variable local y se asigna al final: si dos cargas se cruzan, no se duplican actividades
+  const acts={};let actOk=false;
   try{const act=await sb.from("v_activities").select("activity_date,sport,name,duration_min,training_load");
-    if(!act.error){ACT_OK=true;act.data.forEach(a=>(A[a.activity_date]=A[a.activity_date]||[]).push(a))}}catch(e){}
+    if(!act.error){actOk=true;act.data.forEach(a=>(acts[a.activity_date]=acts[a.activity_date]||[]).push(a))}}catch(e){}
+  A=acts;ACT_OK=actOk;
   E=[];try{const en=await sb.from("v_endurance").select("calendar_date,score,classification,raw").order("calendar_date");if(!en.error)E=en.data}catch(e){}
   H={};str.data.forEach(r=>(r.exercises||[]).forEach(e=>{if(e.name&&e.load_kg!=null)H[e.name]={date:r.session_date,load_kg:+e.load_kg,reps_done:e.reps_done,top:!!e.top}}));
   if(ftp.data.length)FTP=ftp.data.at(-1).ftp_watts;
@@ -927,7 +933,10 @@ async function sendToGarmin(){
 }
 
 // ---- Arranque
-async function boot(){
+// Un solo arranque a la vez: boot() al cargar y el aviso SIGNED_IN de Supabase llegaban casi juntos
+let booting=null;
+function boot(){return booting||(booting=bootOnce().finally(()=>{booting=null}))}
+async function bootOnce(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){$("login").hidden=false;$("app").hidden=true;$("tabs").hidden=true;return}
   $("login").hidden=true;$("app").hidden=false;$("tabs").hidden=false;
