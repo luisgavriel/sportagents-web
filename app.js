@@ -57,7 +57,7 @@ function planWeek(d){
 }
 function setEyebrow(){
   const v=current, d=$("daySel").value||todayISO();
-  $("viewEyebrow").textContent=v==="hoy"?`${fmtL(d)} · ${planWeek(d)}`:v==="progreso"?"Tendencias de Garmin y Withings":v==="fuerza"?`${fmtL(d)} · generador`:"Resumen semanal";
+  $("viewEyebrow").textContent=v==="hoy"?[fmtL(d),planWeek(d)].filter(Boolean).join(" · "):v==="progreso"?"Tendencias de Garmin y Withings":v==="fuerza"?`${fmtL(d)} · generador`:"Resumen semanal";
 }
 
 // ---- Recuperación: semáforo por métrica
@@ -65,6 +65,8 @@ function stHrv(v){if(v==null)return null;if(v>=BASE.low)return "ok";return v>=BA
 function stRhr(v,avg){if(v==null)return null;if(isNaN(avg)||v<=avg+2)return "ok";return v<=avg+5?"warn":"bad"}
 function stSleep(h,sc){if(h==null)return null;if(h<5.5||(sc!=null&&sc<45))return "bad";if(h<6.5||(sc!=null&&sc<60))return "warn";return "ok"}
 function stBb(v){if(v==null)return null;return v>=60?"ok":v>=35?"warn":"bad"}
+const hasPlan=()=>Object.keys(P).length>0;
+const hasHrv=()=>G.some(r=>r[2]!=null);
 function recovery(){
   const li=G.map(r=>r[2]!=null||r[1]!=null).lastIndexOf(true);
   if(li<0)return {lvl:"ok",txt:"",last:[],li};
@@ -73,9 +75,9 @@ function recovery(){
   const rhrAvg=prev7.reduce((a,b)=>a+b,0)/prev7.length;
   const st={hrv:stHrv(last[2]),rhr:stRhr(last[1],rhrAvg),sleep:stSleep(last[6],last[5]),bb:stBb(last[7])};
   const vals=Object.values(st).filter(Boolean), bad=vals.filter(s=>s==="bad").length, warn=vals.filter(s=>s==="warn").length;
-  let lvl="ok",txt="Recuperado: entrena según plan";
+  let lvl="ok",txt=hasPlan()?"Recuperado: entrena según plan":"Recuperado";
   if(last[4]==="LOW"||st.hrv==="bad"||bad>=2){lvl="bad";txt="Poco recuperado: valora algo suave"}
-  else if(bad||warn){lvl="warn";txt="Recuperación justa: haz la sesión sin pasarte"}
+  else if(bad||warn){lvl="warn";txt=hasPlan()?"Recuperación justa: haz la sesión sin pasarte":"Recuperación justa: no te pases hoy"}
   return {last,li,rhrAvg,st,lvl,txt,inRange:vals.filter(s=>s==="ok").length,n:vals.length};
 }
 function spark(vals,color){
@@ -101,7 +103,7 @@ function renderRecovery(){
       <div style="display:flex;flex-direction:column;gap:4px"><span class="t">${r.txt}</span>
       <span class="sub">${r.inRange} de ${r.n} métricas en tu rango · noche del ${fmtD(l[0])}</span></div></div>
     <div class="tiles">
-      ${tile("cardHrv","HRV",l[2],0,"ms",`rango ${BASE.low}–${BASE.high}`,r.st.hrv,2)}
+      ${tile("cardHrv","HRV",l[2],0,"ms",hasHrv()?`rango ${BASE.low}–${BASE.high}`:"sin datos",r.st.hrv,2)}
       ${tile("cardRhr","FC reposo",l[1],0,"ppm",`media ${nf(r.rhrAvg,0)}`,r.st.rhr,1)}
       ${tile("cardSleep","Sueño",l[6],1,"h",`${l[5]??"—"} puntos`,r.st.sleep,6)}
       ${tile("cardBb","Body Battery",l[7],0,"","máximo del día",r.st.bb,7)}
@@ -192,8 +194,8 @@ function renderHoy(){
         ${s.sport!=="strength"?ibar(s.rawSteps):""}
         ${s.sport==="strength"?`<div class="row" style="gap:8px"><span class="sub" style="flex-basis:100%">¿Dónde entrenas?</span><button class="btn" data-go="casa">En casa</button><button class="btn ghost" data-go="gym">En el gimnasio</button></div>`:""}
         ${(s.desc||s.steps.length)?`<details><summary>${s.steps.length?"Ver los pasos":"Ver la descripción"}</summary>${s.desc?`<p class="sub" style="margin:8px 0 0">${esc(s.desc)}</p>`:""}${s.steps.length?`<ol class="steps">${s.steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}</details>`:""}
-      </div>`).join(""):(past&&doneH?"":`<div class="sub">Descanso. Si te apetece, paseo o movilidad suave.</div>`))+
-    (past&&doneH?`<div class="dayd"><span class="eyebrow">${ss.length?"Cómo fue":"Lo que hiciste"}</span>${doneH}</div>`:"")+next7(d);
+      </div>`).join(""):(past&&doneH?"":`<div class="sub">${hasPlan()?"Descanso. Si te apetece, paseo o movilidad suave.":"Todavía no tienes un plan de entrenamiento."}</div>`))+
+    (past&&doneH?`<div class="dayd"><span class="eyebrow">${ss.length?"Cómo fue":"Lo que hiciste"}</span>${doneH}</div>`:"")+(hasPlan()?next7(d):"");
   wireIbars($("sessionsCard"));
   const n7=$("next7");if(n7){n7.ontoggle=()=>{next7Open=n7.open};n7.querySelectorAll("[data-nd]").forEach(b=>b.onclick=()=>setDay(b.dataset.nd))}
   $("sessionsCard").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{state.place=b.dataset.go;state.pick={};syncSeg();generate();show("fuerza")});
@@ -396,7 +398,8 @@ function renderProgreso(){
   // HRV
   {const [lo,hi]=span(2,3);const yMin=Math.min(lo,BASE.low-5),yMax=Math.max(hi,BASE.high+5);
    $("hrvNow").innerHTML=`${nf(last(2),0)}<span class="unit">ms</span>`;
-   lineChart($("chHrv"),{x0,x1,yMin,yMax,yTicks:[BASE.low,BASE.high],band:[BASE.low,BASE.high],xTicks:xt,label:"HRV nocturna",
+   if(!hasHrv())$("chHrv").innerHTML='<div class="sub">Sin datos de HRV.</div>';
+   else lineChart($("chHrv"),{x0,x1,yMin,yMax,yTicks:[BASE.low,BASE.high],band:[BASE.low,BASE.high],xTicks:xt,label:"HRV nocturna",
     series:[{pts:G.map(r=>[r[0],r[2]]),color:thin,w:1.2},{pts:ma7(2),color:"var(--accent)",w:3,end:true}],tip:{pts:G.map(r=>[r[0],r[2]]),unit:" ms"}});}
   {const [lo,hi]=span(1,2);$("rhrNow").textContent=`${nf(last(1),0)} ppm`;
    lineChart($("chRhr"),{x0,x1,yMin:lo,yMax:hi,yTicks:ticks(lo,hi),h:170,xTicks:xt,label:"FC en reposo",
@@ -879,8 +882,9 @@ async function loadData(){
   E=[];try{const en=await sb.from("v_endurance").select("calendar_date,score,classification,raw").order("calendar_date");if(!en.error)E=en.data}catch(e){}
   H={};str.data.forEach(r=>(r.exercises||[]).forEach(e=>{if(e.name&&e.load_kg!=null)H[e.name]={date:r.session_date,load_kg:+e.load_kg,reps_done:e.reps_done,top:!!e.top}}));
   if(ftp.data.length)FTP=ftp.data.at(-1).ftp_watts;
-  $("ftpNow").innerHTML=`${FTP}<span class="unit">W</span>`;
-  if(W.length){const kg=avg7(), wkg=FTP/kg;
+  const ftpOk=!!(ftp.data.length||PROFILE.ftp_default); // sin test ni valor de partida no se enseña ninguno
+  $("ftpNow").innerHTML=ftpOk?`${FTP}<span class="unit">W</span>`:"—";
+  if(W.length&&ftpOk){const kg=avg7(), wkg=FTP/kg;
     $("wkgNow").innerHTML=`${nf(wkg,2)}<span class="unit">W/kg</span>`;
     $("wkgSub").textContent=`con ${nf(kg,1)} kg (media 7 días)`+(GOAL?` · a ${nf(W1[1],0)} kg: ${nf(FTP/W1[1],2)}`:"")}
   // Tests FTP del plan del atleta (sesiones con la etiqueta «test»)
