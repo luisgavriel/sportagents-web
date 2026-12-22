@@ -932,6 +932,32 @@ async function sendToGarmin(){
   toast(msg.split(":")[0]);
 }
 
+// ---- Rodillo de MyWhoosh por Intervals.icu: el atleta pega su clave aquí; se guarda cifrada en Supabase y no vuelve a la web
+async function loadIcu(){
+  const {data,error}=await sb.from("v_intervals").select("*").maybeSingle();
+  if(error){$("icuCard").hidden=true;return} // la base aún no tiene esta conexión
+  $("icuCard").hidden=false;
+  $("icuForm").hidden=$("icuHelp").hidden=!!data;$("icuOff").hidden=!data;
+  $("icuState").textContent=!data?"Sin conectar":data.last_error?"Conectado, con un fallo":data.last_activity?`Conectado · última el ${fmtD(data.last_activity)}`:"Conectado, sin actividades todavía";
+  $("icuMsg").textContent=data?.last_error?`Último intento: ${data.last_error}. Si se repite, desconecta y pega una clave nueva.`:"";
+}
+async function icuCall(body){
+  const btns=[...$("icuCard").querySelectorAll("button")];btns.forEach(b=>b.disabled=true);
+  $("icuMsg").textContent=body.disconnect?"Desconectando…":"Comprobando la clave…";
+  try{
+    const {data,error}=await sb.functions.invoke("intervals-connect",{method:"POST",body});
+    if(error||!data?.ok){$("icuMsg").textContent=data?.error||"No se ha podido conectar. Prueba dentro de unos minutos.";return}
+    $("icuKey").value="";
+    await loadData();renderHoy();renderInformes();await loadIcu();
+    $("icuMsg").textContent=body.disconnect?"Desconectado. Lo que ya estaba guardado sigue aquí."
+      :!data.rides?"Conectado. Tu próximo rodillo llegará solo, en unas 3 horas como mucho."
+      :`Conectado. Actividades encontradas: ${data.rides}.`+(data.without_power?` Sin vatios: ${data.without_power}; su carga es aproximada.`:"");
+  }catch(e){$("icuMsg").textContent="Sin conexión. Prueba otra vez."}
+  finally{btns.forEach(b=>b.disabled=false)}
+}
+$("icuForm").addEventListener("submit",e=>{e.preventDefault();icuCall({api_key:$("icuKey").value.trim()})});
+$("icuOff").onclick=()=>icuCall({disconnect:true});
+
 // ---- Arranque
 // Un solo arranque a la vez: boot() al cargar y el aviso SIGNED_IN de Supabase llegaban casi juntos
 let booting=null;
@@ -947,6 +973,7 @@ async function bootOnce(){
     if(!G.length&&!W.length&&!Object.keys(P).length)$("status").textContent="No se ven datos: este correo no está autorizado o faltan permisos.";
   }catch(e){$("status").textContent=navigator.onLine?"Error al cargar datos: "+(e.message||e):"Sin conexión y sin datos guardados todavía"}
   setupDays();setEyebrow();renderHoy();renderPlanEnd();renderWeek();syncSeg();generate();renderInformes();netState();
+  loadIcu().catch(()=>{});
 }
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();

@@ -54,6 +54,22 @@
         <section class="card" id="weightCard" aria-label="Peso"></section>
       </div>
     </div>
+    <details class="card" id="icuCard" hidden>
+      <summary><b>Rodillo de MyWhoosh</b> <span class="sub" id="icuState" style="margin-left:8px"></span></summary>
+      <div id="icuHelp" class="sub" style="margin-top:12px">
+        <ol style="margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:6px">
+          <li>Crea una cuenta gratis en <a href="https://intervals.icu" target="_blank" rel="noopener">intervals.icu</a>.</li>
+          <li>En sus ajustes (Settings), conecta MyWhoosh. No conectes Strava.</li>
+          <li>En esos mismos ajustes, en «Developer Settings», crea tu clave API y pégala aquí.</li>
+        </ol>
+      </div>
+      <form id="icuForm" style="display:flex;gap:10px;flex-wrap:wrap">
+        <input class="inp" id="icuKey" type="password" autocomplete="off" spellcheck="false" aria-label="Clave API de Intervals.icu" placeholder="Clave API de Intervals.icu" style="flex:1 1 220px;min-width:0" required>
+        <button class="btn" type="submit">Conectar</button>
+      </form>
+      <button class="btn quiet" id="icuOff" type="button" hidden>Desconectar</button>
+      <div class="sub" id="icuMsg" role="status" style="margin-top:10px"></div>
+    </details>
     <div class="foot"><span id="status">Cargando datos…</span><button id="logout">Salir</button></div>
   </section>
 
