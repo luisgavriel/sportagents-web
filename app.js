@@ -815,7 +815,12 @@ addEventListener("online",netState);addEventListener("offline",netState);
 // ---- Supabase: login con enlace mágico, carga de datos y guardado de fuerza
 const SUPABASE_URL="https://pldkcccczzzxzdytvope.supabase.co";
 const SUPABASE_KEY="sb_publishable_gU0FpPNVguPg_we7DA7nAQ_ridFaArW"; // clave pública; los datos los protege el login + RLS
-sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{db:{schema:"web"}});
+// Ver la web de otro atleta (solo el administrador): la base decide si puede y no deja escribir mientras tanto.
+// Va en sessionStorage para que, al volver a abrir la app, siempre salga la propia.
+const VIEW=sessionStorage.getItem("viewAs");
+function viewAs(slug){slug?sessionStorage.setItem("viewAs",slug):sessionStorage.removeItem("viewAs");location.reload()}
+sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{db:{schema:"web"},global:{headers:VIEW?{"x-view-as":VIEW}:{}}});
+const readOnly=()=>{if(VIEW)toast(`Solo lectura: estás viendo la web de ${PROFILE.name||"otro atleta"}`);return !!VIEW};
 
 const SPORT_MAP={bike_indoor:"bike",bike_outdoor:"bike",run:"run",strength:"strength"};
 const STEP_LABEL={warmup:"Calentamiento",cooldown:"Vuelta a la calma",recovery:"Suave",interval:""};
@@ -842,6 +847,7 @@ async function loadData(){
   // Perfil del atleta de la sesión: nombre, objetivos de peso y FTP con el que se escribió su plan
   const prof=await sb.from("v_profile").select("*").maybeSingle();
   if(prof.error)throw prof.error;
+  if(VIEW&&prof.data?.slug!==VIEW){viewAs(null);return} // sin permiso o atleta desconocido: a la propia
   PROFILE=prof.data||{};setGoal(PROFILE.goals);kitFromProfile(PROFILE.equipment);if(PROFILE.ftp_default)FTP=PROFILE.ftp_default;
   const gl=$("weightGoalSub");if(gl)gl.textContent=GOAL?`Objetivo ${nf(W1[1],1)} kg el ${fmtGoalDay(W1[0])}`:"";
   const gle=$("weightGoalLegend");if(gle){gle.hidden=!GOAL;if(GOAL)gle.lastChild.textContent=`Línea objetivo ${nf(W0[1],1)} → ${nf(W1[1],1)} kg`}
@@ -901,6 +907,7 @@ function logRow(i,name,isCore,deload){
    <label class="sub" style="display:inline-flex;gap:6px;align-items:center;min-height:40px"><input id="top-${i}" type="checkbox">todas al tope</label></div></div>`;
 }
 async function saveSession(){
+  if(readOnly()){$("saveNote").textContent="Solo lectura: no se ha guardado nada.";return}
   const d=$("daySel").value, ses=(P[d]||[]).find(s=>s.sport==="strength");
   const num=id=>{const v=$(id)?.value;return v===""||v==null?null:+v};
   const exercises=state.current.map((e,i)=>({...e,load_kg:num("kg-"+i),reps_done:num("reps-"+i),top:!!$("top-"+i)?.checked,done:true}));
@@ -918,6 +925,7 @@ async function saveSession(){
 
 // Manda la fuerza generada a Garmin: se guarda en web.garmin_strength y se avisa al programa de Garmin.
 async function sendToGarmin(){
+  if(readOnly()){$("garminNote").textContent="Solo lectura: no se ha enviado nada.";return}
   const d=$("daySel").value;
   const exercises=state.current.filter(e=>e.name).map(e=>{const v=$("kg-"+state.current.indexOf(e))?.value;const sug=suggest(e.name,state.type==="descarga");
     return {tag:e.tag,name:e.name,reps:e.reps,load_kg:v!==""&&v!=null?+v:(sug?sug.kg:null)}});
@@ -942,6 +950,7 @@ async function loadIcu(){
   $("icuMsg").textContent=data?.last_error?`Último intento: ${data.last_error}. Si se repite, desconecta y pega una clave nueva.`:"";
 }
 async function icuCall(body){
+  if(readOnly())return;
   const btns=[...$("icuCard").querySelectorAll("button")];btns.forEach(b=>b.disabled=true);
   $("icuMsg").textContent=body.disconnect?"Desconectando…":"Comprobando la clave…";
   try{
@@ -958,6 +967,38 @@ async function icuCall(body){
 $("icuForm").addEventListener("submit",e=>{e.preventDefault();icuCall({api_key:$("icuKey").value.trim()})});
 $("icuOff").onclick=()=>icuCall({disconnect:true});
 
+// ---- Quién es: distintivo con el nombre y, para el administrador, cambio de atleta
+const initials=n=>String(n||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+const avatar=(a,self)=>`<span class="ava${self?"":" other"}" aria-hidden="true">${esc(initials(a.name))}</span>`;
+function renderWho(list){
+  const me=PROFILE.name?PROFILE:null, b=$("who"), can=list.length>1;
+  $("viewBar").hidden=!VIEW;
+  $("viewBarTxt").textContent=`Viendo la web de ${me?me.name:"otro atleta"} · solo lectura`;
+  b.hidden=!me; if(!me)return;
+  document.title=`${me.name} · SportAgents Entreno`;
+  b.innerHTML=`${avatar(me,!VIEW)}<span class="nm">${esc(me.name)}</span>${can?svgI(IC.chev):""}`;
+  b.disabled=!can;
+  b.setAttribute("aria-label",can?`Atleta: ${me.name}. Cambiar de atleta`:`Atleta: ${me.name}`);
+  b.onclick=()=>{
+    const dlg=$("people");
+    $("peopleIn").innerHTML=`<div class="grab" aria-hidden="true"></div>
+      <div class="row between" style="flex-wrap:nowrap"><h2>¿Qué web quieres ver?</h2><button class="icon-btn" id="peopleClose" aria-label="Cerrar">${svgI(IC.close)}</button></div>
+      <div class="people">${list.map(a=>`<button data-slug="${esc(a.slug)}" ${a.slug===me.slug?'aria-current="true"':""}>${avatar(a,a.is_self)}<span class="txt"><strong>${esc(a.name)}</strong><span class="sub">${a.is_self?"Tu web":"Solo lectura"}</span></span>${a.slug===me.slug?svgI(IC.check):""}</button>`).join("")}</div>`;
+    $("peopleClose").onclick=()=>dlg.close();
+    dlg.onclick=ev=>{if(ev.target===dlg)dlg.close()};
+    $("peopleIn").querySelectorAll("[data-slug]").forEach(x=>x.onclick=()=>{
+      const a=list.find(y=>y.slug===x.dataset.slug);
+      if(a.slug===me.slug)dlg.close();else viewAs(a.is_self?null:a.slug)});
+    dlg.showModal();
+  };
+}
+async function loadWho(){
+  let list=[];
+  try{const {data,error}=await sb.from("v_athletes").select("*").order("is_self",{ascending:false}).order("name");if(!error)list=data}catch(e){}
+  renderWho(list);
+}
+$("viewBack").onclick=()=>viewAs(null);
+
 // ---- Arranque
 // Un solo arranque a la vez: boot() al cargar y el aviso SIGNED_IN de Supabase llegaban casi juntos
 let booting=null;
@@ -966,13 +1007,15 @@ async function bootOnce(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){$("login").hidden=false;$("app").hidden=true;$("tabs").hidden=true;return}
   $("login").hidden=true;$("app").hidden=false;$("tabs").hidden=false;
+  if(VIEW)$("viewBar").hidden=false; // la vuelta a la propia, a mano aunque falle la carga
   try{
     await loadData();
     const lastG=G.length?G.at(-1)[0]:null;
-    $("status").textContent=lastG?`Datos de Garmin hasta el ${fmtD(lastG)} · ${session.user.email}`:"Sin datos todavía";
+    $("status").textContent=lastG?`Datos de Garmin hasta el ${fmtD(lastG)} · ${VIEW?PROFILE.name:session.user.email}`:"Sin datos todavía";
     if(!G.length&&!W.length&&!Object.keys(P).length)$("status").textContent="No se ven datos: este correo no está autorizado o faltan permisos.";
   }catch(e){$("status").textContent=navigator.onLine?"Error al cargar datos: "+(e.message||e):"Sin conexión y sin datos guardados todavía"}
   setupDays();setEyebrow();renderHoy();renderPlanEnd();renderWeek();syncSeg();generate();renderInformes();netState();
+  renderWho([]);loadWho();
   loadIcu().catch(()=>{});
 }
 $("loginForm").addEventListener("submit",async e=>{
@@ -982,7 +1025,7 @@ $("loginForm").addEventListener("submit",async e=>{
   const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.origin+location.pathname}});
   $("loginMsg").textContent=error?"No se pudo enviar: "+error.message:"Revisa tu correo y abre el enlace en este dispositivo.";
 });
-$("logout").onclick=async()=>{await sb.auth.signOut();if(window.caches)await caches.delete("data-v1").catch(()=>{});location.reload()};
+$("logout").onclick=async()=>{await sb.auth.signOut();sessionStorage.removeItem("viewAs");if(window.caches)await caches.delete("data-v1").catch(()=>{});location.reload()};
 sb.auth.onAuthStateChange((ev)=>{if(ev==="SIGNED_IN"&&$("app").hidden)boot()});
 boot();
 // Al activarse una versión nueva de la app, recargar una vez para usarla

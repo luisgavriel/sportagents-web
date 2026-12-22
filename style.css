@@ -4,6 +4,7 @@
   --accent:#5cc4dc; --accent-strong:#1d8fae; --accent-soft:#0f3442; --accent-dim:#2b5664; --on-accent:#04161d;
   --ok:#5fd39a; --warn:#f2bd5a; --bad:#ef6b5b; --ok-soft:#173a2b; --warn-soft:#3d2f12; --bad-soft:#3d1d1a;
   --band:#16303a;
+  --other:#c4a7f5; --other-soft:#2e2445;
   --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   --body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:dark;
@@ -240,3 +241,24 @@ button.wd{border:0;font-family:var(--body);cursor:pointer;min-height:52px;justif
 .nd-i svg{width:16px;height:16px;flex:none;stroke:var(--accent);fill:none;stroke-width:2}
 .nd-m{font-variant-numeric:tabular-nums;color:var(--muted)}
 @media (max-width:520px){header.top{flex-wrap:wrap}header.top>div:first-child{flex:1 1 100%}#dayBox{flex:1 1 100%}#dayBox select{flex:1}}
+
+/* Quién es: distintivo con el nombre. Móvil: arriba a la derecha; ordenador: al pie del menú lateral. Violeta = otro atleta */
+.who{align-self:flex-end;display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 -22px;padding:4px 12px 4px 5px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-weight:600;font-size:14px;cursor:pointer;z-index:1}
+.who:disabled{cursor:default;color:var(--fg)}
+.who>svg{width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:2.4;transform:rotate(90deg)}
+.ava{width:32px;height:32px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent);font:700 15px var(--display);letter-spacing:.02em}
+.ava.other{background:var(--other-soft);color:var(--other)}
+.viewbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1120px;margin:0 auto;padding:4px 6px 4px 14px;background:var(--other-soft);color:var(--other);border-radius:0 0 12px 12px;font-size:13px;font-weight:600}
+.viewbar button{flex:none;min-height:44px;padding:0 10px;border:0;background:none;color:var(--fg);font:600 13px var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.people{display:flex;flex-direction:column;gap:8px}
+.people button{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 14px 8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);text-align:left;cursor:pointer}
+.people button[aria-current]{border-color:var(--accent-dim)}
+.people .ava{width:40px;height:40px;font-size:18px}
+.people .txt{display:flex;flex-direction:column;flex:1;min-width:0}
+.people svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2.4}
+@media (min-width:900px){
+  .who{position:fixed;left:14px;bottom:20px;width:192px;margin:0;z-index:6;border-radius:14px;padding:6px 12px 6px 8px}
+  .who .nm{flex:1;text-align:left}
+  dialog.sheet#people{margin:auto}
+  #people .sheet-in{border-bottom:1px solid var(--line);border-radius:22px}
+}

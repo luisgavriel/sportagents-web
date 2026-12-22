@@ -2,7 +2,7 @@
 // - Archivos de la app: primero la red; supabase-js y fuentes: primero la caché.
 // - Lecturas de Supabase (GET /rest/v1/...): primero la red; sin conexión, la última respuesta guardada.
 // Escrituras (guardar fuerza) y el login siempre van a la red.
-const VERSION = "v17";
+const VERSION = "v18";
 const SHELL = `shell-${VERSION}`, DATA = "data-v1";
 const FILES = ["./", "index.html", "app.js", "guides.js", "figures.js", "style.css", "manifest.webmanifest", "icons/icon-192.png"];
 const CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js";
@@ -16,7 +16,8 @@ self.addEventListener("activate", (e) => {
 });
 
 // La consulta cambia cada día (p. ej. «desde hace 120 días»), así que se guarda por ruta, sin parámetros.
-const dataKey = (url) => url.origin + url.pathname;
+// Al ver la web de otro atleta se guarda aparte, para no mezclarla con la propia.
+const dataKey = (url, req) => url.origin + url.pathname + (req.headers.get("x-view-as") ? "?ver=" + encodeURIComponent(req.headers.get("x-view-as")) : "");
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
@@ -24,9 +25,9 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.pathname.includes("/rest/v1/")) {
     e.respondWith(fetch(req).then((r) => {
-      if (r.ok) { const copy = r.clone(); caches.open(DATA).then((c) => c.put(dataKey(url), copy)); }
+      if (r.ok) { const copy = r.clone(); caches.open(DATA).then((c) => c.put(dataKey(url, req), copy)); }
       return r;
-    }).catch(() => caches.open(DATA).then((c) => c.match(dataKey(url))).then((r) => r || Response.error())));
+    }).catch(() => caches.open(DATA).then((c) => c.match(dataKey(url, req))).then((r) => r || Response.error())));
     return;
   }
   if (url.pathname.includes("/auth/v1/")) return;

@@ -22,6 +22,8 @@
   <span id="offlineTxt">Sin conexión · datos guardados</span>
 </div>
 
+<div class="viewbar" id="viewBar" role="status" hidden><span id="viewBarTxt">Viendo la web de otro atleta · solo lectura</span><button id="viewBack">Volver a la mía</button></div>
+
 <div class="wrap" id="login" hidden style="max-width:440px">
   <header class="top"><div><div class="eyebrow">SportAgents</div><h1>Entrar</h1></div></header>
   <form class="card" id="loginForm">
@@ -33,6 +35,7 @@
 </div>
 
 <div class="wrap" id="app" hidden>
+  <button class="who" id="who" hidden></button>
   <header class="top">
     <div style="display:flex;flex-direction:column;gap:6px">
       <span class="eyebrow" id="viewEyebrow"></span>
@@ -159,6 +162,7 @@
 </nav>
 
 <dialog class="sheet" id="guide" aria-label="Guía del ejercicio"><div class="sheet-in" id="guideIn"></div></dialog>
+<dialog class="sheet" id="people" aria-label="Cambiar de atleta"><div class="sheet-in" id="peopleIn"></div></dialog>
 <dialog class="full" id="zoom" aria-label="Gráfico ampliado"><div class="full-in zoom-in" id="zoomIn"></div></dialog>
 <dialog class="full" id="trainer" aria-label="Modo entreno"><div class="full-in" id="trainerIn"></div></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
