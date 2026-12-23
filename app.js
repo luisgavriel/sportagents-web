@@ -808,6 +808,31 @@ function show(v){
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>show(t.dataset.v));
 let rzT,rzW=innerWidth;addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(()=>{if(innerWidth!==rzW&&current==="progreso"){rzW=innerWidth;renderProgreso()}},200)});
 
+// ---- Letra grande en el móvil: Android puede enseñar la página ampliada (un 5 % o así) sin volver a repartir el ancho,
+// y entonces se cortan el lado derecho y el menú de abajo. Si la parte visible es más estrecha que la página, la página
+// pasa a medir lo que se ve: la letra sigue grande y todo cabe. Con los dedos es distinto: un pellizco mínimo, sin querer,
+// se deshace, y uno a propósito no se toca.
+const VP=document.querySelector('meta[name="viewport"]'), VP0=VP.content;
+const vpOf=w=>VP0.replace("device-width",w).replace(/,\s*initial-scale=1\b/,"");
+let fitT,fitTouch=false,pinched=false,held=false;
+function fitWidth(){
+  const v=window.visualViewport; if(!v||fitTouch)return;
+  const page=document.documentElement.clientWidth, seen=Math.floor(v.width+.01);
+  if(seen>=page-1){pinched=held=false;return}
+  if(pinched){
+    pinched=false;held=true;
+    if(seen>=page/1.1){const c=VP.content;VP.content=vpOf(page-1)+", maximum-scale="+(v.scale*v.width/page).toFixed(3);setTimeout(()=>{VP.content=c},300)}
+    return;
+  }
+  if(!held&&seen>=page/1.4)VP.content=vpOf(seen);
+}
+const fitSoon=()=>{clearTimeout(fitT);fitT=setTimeout(fitWidth,150)};
+if(window.visualViewport)visualViewport.addEventListener("resize",fitSoon);
+["touchstart","touchend","touchcancel"].forEach(t=>addEventListener(t,e=>{fitTouch=e.touches.length>0;if(e.touches.length>1)pinched=true;if(!fitTouch)fitSoon()},{passive:true}));
+// Al girar el móvil se vuelve al ancho del aparato y se mide otra vez
+screen.orientation?.addEventListener?.("change",()=>{VP.content=VP0;held=false;fitSoon()});
+fitSoon();
+
 // ---- Conexión
 function netState(){
   const off=!navigator.onLine; $("offline").hidden=!off;

@@ -237,10 +237,10 @@ button.wd{border:0;font-family:var(--body);cursor:pointer;min-height:52px;justif
 .nd:last-child{border-bottom:0}.nd:hover{background:var(--surface2)}
 .nd-d{color:var(--muted);font-size:13px;text-transform:capitalize}
 .nd-s{display:flex;flex-direction:column;gap:3px;min-width:0}
-.nd-i{display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nd-i svg{width:16px;height:16px;flex:none;stroke:var(--accent);fill:none;stroke-width:2}
+.nd-i{display:flex;align-items:flex-start;gap:6px;overflow-wrap:anywhere}
+.nd-i svg{margin-top:3px;width:16px;height:16px;flex:none;stroke:var(--accent);fill:none;stroke-width:2}
 .nd-m{font-variant-numeric:tabular-nums;color:var(--muted)}
-@media (max-width:520px){header.top{flex-wrap:wrap}header.top>div:first-child{flex:1 1 100%}#dayBox{flex:1 1 100%}#dayBox select{flex:1}}
+@media (max-width:520px){header.top{flex-wrap:wrap}header.top>div:first-child{flex:1 1 100%}#dayBox{flex:1 1 100%;min-width:0}#dayBox select{flex:1;min-width:0}}
 
 /* Quién es: distintivo con el nombre. Móvil: arriba a la derecha; ordenador: al pie del menú lateral. Violeta = otro atleta */
 .who{align-self:flex-end;display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 -22px;padding:4px 12px 4px 5px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-weight:600;font-size:14px;cursor:pointer;z-index:1}
@@ -262,3 +262,5 @@ button.wd{border:0;font-family:var(--body);cursor:pointer;min-height:52px;justif
   dialog.sheet#people{margin:auto}
   #people .sheet-in{border-bottom:1px solid var(--line);border-radius:22px}
 }
+/* Letra muy grande (la pantalla equivale a menos de 300 px): los botones del ejercicio bajan a su propia línea */
+@media (max-width:300px){.ex{grid-template-columns:40px minmax(0,1fr)}.ex .acts{grid-column:2}.ex .log{grid-column:1/3}.nd{grid-template-columns:1fr auto}.nd-s{grid-column:1/3;grid-row:2}}
