@@ -243,7 +243,13 @@ button.wd{border:0;font-family:var(--body);cursor:pointer;min-height:52px;justif
 @media (max-width:520px){header.top{flex-wrap:wrap}header.top>div:first-child{flex:1 1 100%}#dayBox{flex:1 1 100%;min-width:0}#dayBox select{flex:1;min-width:0}}
 
 /* Quién es: distintivo con el nombre. Móvil: arriba a la derecha; ordenador: al pie del menú lateral. Violeta = otro atleta */
-.who{align-self:flex-end;display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:10px 0 -22px;padding:4px 12px 4px 5px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-weight:600;font-size:14px;cursor:pointer;z-index:1}
+.topbar{align-self:flex-end;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:10px 0 -22px;z-index:1}
+.refresh{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--accent);font-weight:600;font-size:14px;cursor:pointer}
+.refresh svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2}
+.refresh:disabled{cursor:default;color:var(--muted)}
+.refresh:disabled svg{animation:turn 1s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+.who{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 5px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-weight:600;font-size:14px;cursor:pointer}
 .who:disabled{cursor:default;color:var(--fg)}
 .who>svg{width:14px;height:14px;stroke:var(--muted);fill:none;stroke-width:2.4;transform:rotate(90deg)}
 .ava{width:32px;height:32px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent);font:700 15px var(--display);letter-spacing:.02em}
@@ -257,7 +263,7 @@ button.wd{border:0;font-family:var(--body);cursor:pointer;min-height:52px;justif
 .people .txt{display:flex;flex-direction:column;flex:1;min-width:0}
 .people svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:2.4}
 @media (min-width:900px){
-  .who{position:fixed;left:14px;bottom:20px;width:192px;margin:0;z-index:6;border-radius:14px;padding:6px 12px 6px 8px}
+  .who{position:fixed;left:14px;bottom:20px;width:192px;z-index:6;border-radius:14px;padding:6px 12px 6px 8px}
   .who .nm{flex:1;text-align:left}
   dialog.sheet#people{margin:auto}
   #people .sheet-in{border-bottom:1px solid var(--line);border-radius:22px}
