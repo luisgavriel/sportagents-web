@@ -1028,19 +1028,52 @@ async function loadWho(){
 }
 $("viewBack").onclick=()=>viewAs(null);
 
+// ---- Botón «Actualizar»: pide ya los datos de Garmin (y la pesada pendiente para Strava) y vuelve a pintar
+const SOURCE={garmin:"Garmin",strava:"Strava",intervals:"MyWhoosh"};
+const nActs=()=>Object.values(A).reduce((n,x)=>n+x.length,0);
+async function refreshData(){
+  if(readOnly())return;
+  if(!navigator.onLine){toast("Sin conexión: no se puede actualizar ahora");return}
+  const b=$("refresh");b.disabled=true;$("refreshTxt").textContent="Actualizando…";
+  let msg;
+  try{
+    const {data,error}=await sb.functions.invoke("refresh-data",{method:"POST"});
+    if(error||!data?.results)throw error||new Error("respuesta inesperada");
+    const n0=nActs(), ok0=ACT_OK, w0=JSON.stringify(W.at(-1)||null), g0=JSON.stringify(G.at(-1)||null);
+    await loadData();
+    // No se regenera la fuerza: se perderían los kilos y repeticiones que se estén apuntando
+    dataStatus();setEyebrow();renderHoy();renderPlanEnd();renderWeek();renderInformes();netState();
+    if(current==="progreso")renderProgreso();
+    loadIcu().catch(()=>{});
+    const n=ok0&&ACT_OK?nActs()-n0:0, news=[];
+    if(n>0)news.push(n===1?"1 actividad nueva":`${n} actividades nuevas`);
+    if(W.length&&JSON.stringify(W.at(-1))!==w0)news.push(`peso ${nf(W.at(-1)[1],1)} kg`);
+    if(!news.length&&JSON.stringify(G.at(-1)||null)!==g0)news.push("recuperación al día");
+    const bad=Object.keys(data.results).filter(k=>data.results[k]!=="ok").map(k=>SOURCE[k]||k);
+    msg=bad.length?`No se ha podido actualizar ${bad.join(" ni ")}. Prueba dentro de unos minutos.`
+      :news.length?`Actualizado: ${news.join(" y ")}`
+      :"Nada nuevo. Si falta algo, sincroniza antes el reloj con Garmin Connect.";
+  }catch(e){msg="No se ha podido actualizar. Prueba dentro de unos minutos."}
+  finally{b.disabled=false;$("refreshTxt").textContent="Actualizar"}
+  toast(msg);
+}
+$("refresh").onclick=refreshData;
+
 // ---- Arranque
 // Un solo arranque a la vez: boot() al cargar y el aviso SIGNED_IN de Supabase llegaban casi juntos
-let booting=null;
+let booting=null,who="";
+function dataStatus(){$("status").textContent=G.length?`Datos de Garmin hasta el ${fmtD(G.at(-1)[0])} · ${who}`:"Sin datos todavía"}
 function boot(){return booting||(booting=bootOnce().finally(()=>{booting=null}))}
 async function bootOnce(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){$("login").hidden=false;$("app").hidden=true;$("tabs").hidden=true;return}
   $("login").hidden=true;$("app").hidden=false;$("tabs").hidden=false;
+  $("refresh").hidden=!!VIEW; // al ver a otro atleta es solo lectura
   if(VIEW)$("viewBar").hidden=false; // la vuelta a la propia, a mano aunque falle la carga
   try{
     await loadData();
-    const lastG=G.length?G.at(-1)[0]:null;
-    $("status").textContent=lastG?`Datos de Garmin hasta el ${fmtD(lastG)} · ${VIEW?PROFILE.name:session.user.email}`:"Sin datos todavía";
+    who=VIEW?PROFILE.name:session.user.email;
+    dataStatus();
     if(!G.length&&!W.length&&!Object.keys(P).length)$("status").textContent="No se ven datos: este correo no está autorizado o faltan permisos.";
   }catch(e){$("status").textContent=navigator.onLine?"Error al cargar datos: "+(e.message||e):"Sin conexión y sin datos guardados todavía"}
   setupDays();setEyebrow();renderHoy();renderPlanEnd();renderWeek();syncSeg();generate();renderInformes();netState();
