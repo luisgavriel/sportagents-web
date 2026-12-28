@@ -78,9 +78,9 @@ const FIG=(()=>{
     const a=figure(spec.start,spec,C,false),b=figure(spec.end,spec,C,false);
     const lab=(x,t)=>`<text x="${x}" y="-4" text-anchor="middle" fill="var(--muted,#93a4b1)" font-size="11" font-family="Inter,sans-serif" letter-spacing=".06em">${t}</text>`;
     return `<svg viewBox="0 -18 400 232" role="img" aria-label="${spec.label||""}" class="fig">`+
-      `<g>${lab(100,"INICIO")}${props(spec.props,C)}${a.svg}</g>`+
+      `<g>${lab(100,tr("INICIO"))}${props(spec.props,C)}${a.svg}</g>`+
       `<line x1="200" y1="6" x2="200" y2="200" stroke="#1f2b35" stroke-width="1.5"/>`+
-      `<g transform="translate(200 0)">${lab(100,"FINAL")}${props(spec.props,C)}${b.svg}</g></svg>`;
+      `<g transform="translate(200 0)">${lab(100,tr("FINAL"))}${props(spec.props,C)}${b.svg}</g></svg>`;
   }
   // Estilo «superpuesto»: inicio en transparente, final sólido y flecha del recorrido
   function overlay(spec,C=COL){

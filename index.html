@@ -25,7 +25,12 @@
 <div class="viewbar" id="viewBar" role="status" hidden><span id="viewBarTxt">Viendo la web de otro atleta · solo lectura</span><button id="viewBack">Volver a la mía</button></div>
 
 <div class="wrap" id="login" hidden style="max-width:440px">
-  <header class="top"><div><div class="eyebrow">SportAgents</div><h1>Entrar</h1></div></header>
+  <header class="top" style="flex-wrap:nowrap"><div><div class="eyebrow">SportAgents</div><h1>Entrar</h1></div>
+    <div class="idioma" role="group" aria-label="Idioma" data-actual="es">
+      <button type="button" data-idioma="es" aria-pressed="true" lang="es" title="Español" aria-label="Español"><span class="bandera es" aria-hidden="true"></span><span class="cod" aria-hidden="true">ES</span></button>
+      <button type="button" data-idioma="de" aria-pressed="false" lang="de" title="Deutsch" aria-label="Deutsch"><span class="bandera de" aria-hidden="true"></span><span class="cod" aria-hidden="true">DE</span></button>
+    </div>
+  </header>
   <form class="card" id="loginForm">
     <label for="email">Tu correo</label>
     <input id="email" type="email" required autocomplete="email" style="min-height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
@@ -36,6 +41,10 @@
 
 <div class="wrap" id="app" hidden>
   <div class="topbar">
+    <div class="idioma" role="group" aria-label="Idioma" data-actual="es">
+      <button type="button" data-idioma="es" aria-pressed="true" lang="es" title="Español" aria-label="Español"><span class="bandera es" aria-hidden="true"></span><span class="cod" aria-hidden="true">ES</span></button>
+      <button type="button" data-idioma="de" aria-pressed="false" lang="de" title="Deutsch" aria-label="Deutsch"><span class="bandera de" aria-hidden="true"></span><span class="cod" aria-hidden="true">DE</span></button>
+    </div>
     <button class="refresh" id="refresh" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span id="refreshTxt">Actualizar</span></button>
     <button class="who" id="who" hidden></button>
   </div>
@@ -172,7 +181,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="guides.js"></script>
+<script src="guides-de.js"></script>
 <script src="figures.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
